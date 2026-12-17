@@ -1,0 +1,359 @@
+{
+  "season": 2027,
+  "generated": "2026-12-17",
+  "note": "Estimated from the 2026 CBYC race cards shifted 52 weeks (same weekday). Replace with real 2027 race cards when published. Start times depend on tides so are left blank.",
+  "events": [
+    {
+      "date": "2027-01-31",
+      "series": "Earlybird",
+      "race": 1,
+      "start": null,
+      "days": 1,
+      "status": "estimated",
+      "basis": "2026 race 1 on 2026-02-01",
+      "weekday": "Sun"
+    },
+    {
+      "date": "2027-02-07",
+      "series": "Earlybird",
+      "race": 2,
+      "start": null,
+      "days": 1,
+      "status": "estimated",
+      "basis": "2026 race 2 on 2026-02-08",
+      "weekday": "Sun"
+    },
+    {
+      "date": "2027-02-14",
+      "series": "Earlybird",
+      "race": 3,
+      "start": null,
+      "days": 1,
+      "status": "estimated",
+      "basis": "2026 race 3 on 2026-02-15",
+      "weekday": "Sun"
+    },
+    {
+      "date": "2027-02-21",
+      "series": "Earlybird",
+      "race": 4,
+      "start": null,
+      "days": 1,
+      "status": "estimated",
+      "basis": "2026 race 4 on 2026-02-22",
+      "weekday": "Sun"
+    },
+    {
+      "date": "2027-02-28",
+      "series": "Earlybird",
+      "race": 5,
+      "start": null,
+      "days": 1,
+      "status": "estimated",
+      "basis": "2026 race 5 on 2026-03-01",
+      "weekday": "Sun"
+    },
+    {
+      "date": "2027-03-07",
+      "series": "Earlybird",
+      "race": 6,
+      "start": null,
+      "days": 1,
+      "status": "estimated",
+      "basis": "2026 race 6 on 2026-03-08",
+      "weekday": "Sun"
+    },
+    {
+      "date": "2027-03-14",
+      "series": "Earlybird",
+      "race": 7,
+      "start": null,
+      "days": 1,
+      "status": "estimated",
+      "basis": "2026 race 7 on 2026-03-15",
+      "weekday": "Sun"
+    },
+    {
+      "date": "2027-03-21",
+      "series": "Earlybird",
+      "race": 8,
+      "start": null,
+      "days": 1,
+      "status": "estimated",
+      "basis": "2026 race 8 on 2026-03-22",
+      "weekday": "Sun"
+    },
+    {
+      "date": "2027-03-28",
+      "series": "Earlybird",
+      "race": 9,
+      "start": null,
+      "days": 1,
+      "status": "estimated",
+      "basis": "2026 race 9 on 2026-03-29",
+      "weekday": "Sun"
+    },
+    {
+      "date": "2027-04-11",
+      "series": "Spring",
+      "race": 1,
+      "start": null,
+      "days": 1,
+      "status": "estimated",
+      "basis": "2026 race 1 on 2026-04-12 at 14:00",
+      "weekday": "Sun"
+    },
+    {
+      "date": "2027-04-18",
+      "series": "Spring",
+      "race": 2,
+      "start": null,
+      "days": 1,
+      "status": "estimated",
+      "basis": "2026 race 2 on 2026-04-19 at 13:00",
+      "weekday": "Sun"
+    },
+    {
+      "date": "2027-04-25",
+      "series": "Spring",
+      "race": 3,
+      "start": null,
+      "days": 1,
+      "status": "estimated",
+      "basis": "2026 race 3 on 2026-04-26 at 14:30",
+      "weekday": "Sun"
+    },
+    {
+      "date": "2027-05-02",
+      "series": "Spring",
+      "race": 4,
+      "start": null,
+      "days": 1,
+      "status": "estimated",
+      "basis": "2026 race 4 on 2026-05-03 at 13:00",
+      "weekday": "Sun"
+    },
+    {
+      "date": "2027-05-16",
+      "series": "Spring",
+      "race": 5,
+      "start": null,
+      "days": 1,
+      "status": "estimated",
+      "basis": "2026 race 5 on 2026-05-17 at 12:30",
+      "weekday": "Sun"
+    },
+    {
+      "date": "2027-05-29",
+      "series": "Shanghai Cup (Portishead)",
+      "race": null,
+      "start": null,
+      "days": 2,
+      "status": "provisional",
+      "basis": "PCC provisional 2027 dates",
+      "weekday": "Sat"
+    },
+    {
+      "date": "2027-05-30",
+      "series": "Spring",
+      "race": 6,
+      "start": null,
+      "days": 1,
+      "status": "estimated",
+      "basis": "2026 race 6 on 2026-05-31 at 12:00",
+      "weekday": "Sun",
+      "note": "Clashes with provisional Shanghai Cup weekend. In 2026 Spring skipped Shanghai Cup weekends, so this race will probably move."
+    },
+    {
+      "date": "2027-06-06",
+      "series": "Spring",
+      "race": 7,
+      "start": null,
+      "days": 1,
+      "status": "estimated",
+      "basis": "2026 race 7 on 2026-06-07 at 10:30",
+      "weekday": "Sun"
+    },
+    {
+      "date": "2027-06-12",
+      "series": "Shanghai Cup (Cardiff)",
+      "race": null,
+      "start": null,
+      "days": 2,
+      "status": "provisional",
+      "basis": "PCC provisional 2027 dates",
+      "weekday": "Sat"
+    },
+    {
+      "date": "2027-06-13",
+      "series": "Spring",
+      "race": 8,
+      "start": null,
+      "days": 1,
+      "status": "estimated",
+      "basis": "2026 race 8 on 2026-06-14 at 11:30",
+      "weekday": "Sun",
+      "note": "Clashes with provisional Shanghai Cup weekend. In 2026 Spring skipped Shanghai Cup weekends, so this race will probably move."
+    },
+    {
+      "date": "2027-06-20",
+      "series": "Spring",
+      "race": 9,
+      "start": null,
+      "days": 1,
+      "status": "estimated",
+      "basis": "2026 race 9 on 2026-06-21 at 11:00",
+      "weekday": "Sun"
+    },
+    {
+      "date": "2027-06-27",
+      "series": "Spring",
+      "race": 10,
+      "start": null,
+      "days": 1,
+      "status": "estimated",
+      "basis": "2026 race 10 on 2026-06-28 at 11:00",
+      "weekday": "Sun"
+    },
+    {
+      "date": "2027-09-05",
+      "series": "Frostbite",
+      "race": 1,
+      "start": null,
+      "days": 1,
+      "status": "estimated",
+      "basis": "2026 race 1 on 2026-09-06 at 13:30",
+      "weekday": "Sun"
+    },
+    {
+      "date": "2027-09-11",
+      "series": "Holms Race",
+      "race": null,
+      "start": null,
+      "days": 1,
+      "status": "estimated",
+      "basis": "2026 Holms Race on 2026-09-12",
+      "weekday": "Sat"
+    },
+    {
+      "date": "2027-09-19",
+      "series": "Frostbite",
+      "race": 2,
+      "start": null,
+      "days": 1,
+      "status": "estimated",
+      "basis": "2026 race 2 on 2026-09-20 at 12:00",
+      "weekday": "Sun"
+    },
+    {
+      "date": "2027-09-26",
+      "series": "Frostbite",
+      "race": 3,
+      "start": null,
+      "days": 1,
+      "status": "estimated",
+      "basis": "2026 race 3 on 2026-09-27 at 12:30",
+      "weekday": "Sun"
+    },
+    {
+      "date": "2027-10-02",
+      "series": "Frostbite",
+      "race": 4,
+      "start": null,
+      "days": 1,
+      "status": "estimated",
+      "basis": "2026 race 4 on 2026-10-03 at 10:30",
+      "weekday": "Sat"
+    },
+    {
+      "date": "2027-10-10",
+      "series": "Frostbite",
+      "race": 5,
+      "start": null,
+      "days": 1,
+      "status": "estimated",
+      "basis": "2026 race 5 on 2026-10-11 at 12:30",
+      "weekday": "Sun"
+    },
+    {
+      "date": "2027-10-17",
+      "series": "Frostbite",
+      "race": 6,
+      "start": null,
+      "days": 1,
+      "status": "estimated",
+      "basis": "2026 race 6 on 2026-10-18 at 10:00",
+      "weekday": "Sun"
+    },
+    {
+      "date": "2027-10-24",
+      "series": "Frostbite",
+      "race": 7,
+      "start": null,
+      "days": 1,
+      "status": "estimated",
+      "basis": "2026 race 7 on 2026-10-25 at 10:30",
+      "weekday": "Sun"
+    },
+    {
+      "date": "2027-10-31",
+      "series": "Frostbite",
+      "race": 8,
+      "start": null,
+      "days": 1,
+      "status": "estimated",
+      "basis": "2026 race 8 on 2026-11-01 at 10:00",
+      "weekday": "Sun"
+    },
+    {
+      "date": "2027-11-07",
+      "series": "Frostbite",
+      "race": 9,
+      "start": null,
+      "days": 1,
+      "status": "estimated",
+      "basis": "2026 race 9 on 2026-11-08 at 10:30",
+      "weekday": "Sun"
+    },
+    {
+      "date": "2027-11-14",
+      "series": "Frostbite",
+      "race": 10,
+      "start": null,
+      "days": 1,
+      "status": "estimated",
+      "basis": "2026 race 10 on 2026-11-15 at 09:00",
+      "weekday": "Sun"
+    },
+    {
+      "date": "2027-11-21",
+      "series": "Frostbite",
+      "race": 11,
+      "start": null,
+      "days": 1,
+      "status": "estimated",
+      "basis": "2026 race 11 on 2026-11-22 at 09:30",
+      "weekday": "Sun"
+    },
+    {
+      "date": "2027-11-28",
+      "series": "Frostbite",
+      "race": 12,
+      "start": null,
+      "days": 1,
+      "status": "estimated",
+      "basis": "2026 race 12 on 2026-11-29 at 09:00",
+      "weekday": "Sun"
+    },
+    {
+      "date": "2027-12-05",
+      "series": "Frostbite",
+      "race": 13,
+      "start": null,
+      "days": 1,
+      "status": "estimated",
+      "basis": "2026 race 13 on 2026-12-06 at 09:30",
+      "weekday": "Sun"
+    }
+  ]
+}
