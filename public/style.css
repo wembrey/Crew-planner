@@ -205,7 +205,9 @@ table.events input:disabled, table.events select:disabled { opacity: .6; }
 .dirty { background: rgb(255 196 0 / .12); }
 
 /* race series blocks */
-.series { margin: 1.6rem 0 0; padding: 1rem; border-radius: 22px; background: rgb(128 128 128 / .07); }
-.series-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin: 0 .3rem .9rem; flex-wrap: wrap; }
-.series-head h3 { margin: 0; font-size: 1.15rem; }
-.series-head span { color: var(--muted); font-size: .85rem; }
+.series { margin: 2rem 0 0; padding: 0 1rem 1rem; border-radius: 22px; background: rgb(128 128 128 / .06); border: 1.5px solid var(--line); overflow: hidden; }
+.series-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+  margin: 0 -1rem 1rem; padding: .8rem 1.3rem; background: var(--navy); color: #fff; }
+.series-head h3 { margin: 0; font-size: 1.2rem; }
+.series-head span { color: rgb(255 255 255 / .75); font-size: .85rem; }
+.invite { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; justify-content: space-between; margin-top: 1rem; }

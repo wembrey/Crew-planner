@@ -389,6 +389,9 @@ $('#dlg-admin').addEventListener('cancel', (ev) => { ev.preventDefault(); closeA
 function renderAdmin() {
   const { crew, settings, events, me, boat } = state;
   $('#admin-title').textContent = `${boat.name} admin`;
+  const invite = `${location.origin}/join?boat=${encodeURIComponent(boat.slug)}`;
+  $('#invite-link').href = invite;
+  $('#invite-link').textContent = invite.replace(/^https?:\/\//, '');
   $('#tab-system').hidden = !me.isSystemAdmin;
 
   // New members banner
@@ -588,6 +591,10 @@ async function saveEdits() {
   } finally { btn.disabled = false; }
 }
 $('#admin-save').onclick = saveEdits;
+$('#copy-invite').onclick = async () => {
+  const link = $('#invite-link').href;
+  try { await navigator.clipboard.writeText(link); toast('Invite link copied'); } catch { prompt('Copy this invite link:', link); }
+};
 $('#admin-cancel').onclick = discardEdits;
 
 $('#form-add-crew').onsubmit = (ev) => {
