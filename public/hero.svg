@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 600" preserveAspectRatio="xMidYMid slice">
+  <!-- Original artwork for Crew planner. Sunset sky, Bristol Channel-ish hills, racing yachts. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0c2a4d"/>
+      <stop offset=".45" stop-color="#2f5d8a"/>
+      <stop offset=".75" stop-color="#e59a6b"/>
+      <stop offset="1" stop-color="#f6c98b"/>
+    </linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1f4f78"/>
+      <stop offset="1" stop-color="#0a2340"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fff4d6"/>
+      <stop offset=".6" stop-color="#ffd38a" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#ffb070" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glint" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd9a0" stop-opacity=".8"/>
+      <stop offset="1" stop-color="#ffd9a0" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="600" fill="url(#sky)"/>
+  <circle cx="1020" cy="352" r="150" fill="url(#sun)"/>
+  <!-- distant hills -->
+  <path d="M0 360 C180 330 320 340 470 352 C620 362 760 330 900 340 C1080 352 1250 330 1400 344 C1500 352 1560 348 1600 350 V380 H0Z" fill="#3c5675" opacity=".75"/>
+  <path d="M0 372 C200 356 420 366 640 370 C900 374 1200 360 1600 368 V390 H0Z" fill="#2a4462" opacity=".85"/>
+  <!-- sea -->
+  <rect y="380" width="1600" height="220" fill="url(#sea)"/>
+  <path d="M940 382 h160 l60 218 h-280z" fill="url(#glint)" opacity=".55"/>
+  <g stroke="#ffffff" stroke-opacity=".18" stroke-width="2" fill="none">
+    <path d="M40 420 q30 -6 60 0 t60 0"/><path d="M300 450 q40 -8 80 0 t80 0"/><path d="M620 430 q30 -6 60 0 t60 0"/>
+    <path d="M900 470 q40 -8 80 0 t80 0"/><path d="M1320 440 q30 -6 60 0 t60 0"/><path d="M180 520 q50 -10 100 0 t100 0"/>
+    <path d="M760 540 q50 -10 100 0 t100 0"/><path d="M1240 530 q50 -10 100 0 t100 0"/>
+  </g>
+  <!-- distant yacht -->
+  <g transform="translate(880 318) scale(.45)" fill="#e9eef5" opacity=".8">
+    <path d="M60 0 L60 120 L5 120 Z"/><path d="M66 10 L66 120 L120 120 Z" opacity=".8"/>
+    <path d="M0 128 H130 L118 142 H14 Z" fill="#0f2a46"/>
+  </g>
+  <!-- main yacht with spinnaker -->
+  <g transform="translate(1230 150)">
+    <path d="M118 0 C40 40 10 130 30 215 L118 215 Z" fill="#f2f5f9"/>
+    <path d="M124 6 L124 215 L230 215 Z" fill="#dfe6ee"/>
+    <path d="M132 20 C230 30 300 110 286 205 C250 215 200 214 150 208 C170 150 168 80 132 20 Z" fill="#e2564b"/>
+    <path d="M150 208 C170 150 168 80 132 20 C180 60 205 130 200 211 Z" fill="#f2c14e" opacity=".9"/>
+    <line x1="121" y1="-4" x2="121" y2="222" stroke="#0d1f33" stroke-width="3"/>
+    <path d="M0 222 H262 L238 254 H30 Z" fill="#0d1f33"/>
+    <path d="M14 238 H250" stroke="#e2564b" stroke-width="3"/>
+    <path d="M-10 258 q60 10 140 4 t160 -4" stroke="#ffffff" stroke-opacity=".5" stroke-width="3" fill="none"/>
+  </g>
+  <!-- birds -->
+  <g stroke="#0c2a4d" stroke-width="3" fill="none" stroke-linecap="round" opacity=".6">
+    <path d="M1080 120 q10 -10 20 0 q10 -10 20 0"/><path d="M1130 155 q7 -7 14 0 q7 -7 14 0"/>
+  </g>
+</svg>

@@ -36,6 +36,9 @@ Locally, send an `X-Dev-User: someone@example.com` header to act as another pers
 
 The API verifies the Access JWT signature, audience and issuer on every request, and fails closed if Access isn't configured. Never set `DEV_USER_EMAIL` in production.
 
+## Look and feel
+The header uses an original illustration (`public/hero.svg`). To use your own photo instead, add `public/hero.jpg` (landscape, about 2000px wide) and it takes over automatically.
+
 ## Stack
 Cloudflare free plan: Pages (site), Pages Functions (API), D1 (database), Cloudflare Access with email one-time PIN (login). Hosted at crew.willembrey.co.uk.
 

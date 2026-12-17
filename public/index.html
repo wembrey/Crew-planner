@@ -5,17 +5,30 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Crew planner</title>
   <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="/favicon.svg">
+  <meta name="theme-color" content="#0c2a4d">
 </head>
 <body>
-  <header>
-    <h1 id="title">Crew planner</h1>
-    <nav id="nav" hidden>
+  <header class="hero">
+    <div class="hero-inner">
+      <p class="eyebrow" id="club">Crew planner</p>
+      <h1 id="title">Crew planner</h1>
+      <p class="tagline" id="tagline">Who's sailing, and when we're short.</p>
+    </div>
+  </header>
+
+  <div class="toolbar" id="nav" hidden>
+    <div class="seg" role="tablist">
+      <button id="view-tiles" class="on" role="tab">Race days</button>
+      <button id="view-grid" role="tab">Crew grid</button>
+    </div>
+    <div class="actions">
       <button id="btn-summary" class="primary">Copy WhatsApp summary</button>
       <button id="btn-range">Mark a date range</button>
       <button id="btn-admin" hidden>Admin</button>
       <label class="toggle"><input type="checkbox" id="show-past"> Show past</label>
-    </nav>
-  </header>
+    </div>
+  </div>
 
   <main id="app"><p class="muted">Loading…</p></main>
 

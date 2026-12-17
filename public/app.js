@@ -64,49 +64,106 @@ function assess(event, amap) {
 }
 
 // ---------- rendering ----------
+let view = new URLSearchParams(location.search).get('view') || localStorage.getItem('view') || 'tiles';
+const initials = (n) => n.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+const hue = (id) => (id * 67) % 360;
+const avatar = (c, cls = '') => `<span class="av ${cls}" style="--h:${hue(c.id)}" title="${esc(c.name)}">${esc(initials(c.name))}</span>`;
+
 function render() {
   const { me, settings, events, crew } = state;
-  $('#title').textContent = `${settings.boat || 'Crew'} crew planner`;
+  $('#title').textContent = settings.boat || 'Crew planner';
+  $('#club').textContent = `${settings.club || ''} · Crew planner`;
   $('#nav').hidden = false;
   $('#btn-admin').hidden = !me.is_admin;
   const pending = crew.filter((c) => c.status === 'pending').length;
-  $('#btn-admin').textContent = pending ? `Admin (${pending} waiting)` : 'Admin';
+  $('#btn-admin').innerHTML = pending ? `Admin <span class="badge">${pending}</span>` : 'Admin';
+  $('#view-tiles').classList.toggle('on', view === 'tiles');
+  $('#view-grid').classList.toggle('on', view === 'grid');
 
   const amap = availMap();
   const showPast = $('#show-past').checked;
   const visible = events.filter((e) => showPast || e.date >= today());
+  const upcoming = events.filter((e) => e.date >= today() && e.status !== 'cancelled');
+  const shortSoon = upcoming.slice(0, 6).filter((e) => assess(e, amap).level !== 'ok').length;
+  const mineBlank = upcoming.filter((e) => !amap.get(`${me.id}:${e.id}`)).length;
+  $('#tagline').textContent = upcoming.length
+    ? `Next up: ${fmtDate(upcoming[0].date, upcoming[0].days)}, ${eventLabel(upcoming[0])}. ${shortSoon ? `${shortSoon} of the next 6 race days need more crew.` : 'The next 6 race days are crewed.'}`
+    : 'No upcoming race days.';
+
+  const intro = `<div class="hello">
+      <h2>Hi ${esc(me.name)}</h2>
+      <p>${mineBlank ? `You haven't answered ${mineBlank} upcoming race day${mineBlank > 1 ? 's' : ''} yet.` : "You've answered every upcoming race day. Thanks!"}
+      We need ${settings.minCrew} crew${settings.requiredTags?.length ? `, including ${esc(settings.requiredTags.join(' and '))}` : ''}.</p>
+    </div>`;
+
+  app.innerHTML = intro + (view === 'tiles' ? renderTiles(visible, amap) : renderGrid(visible, amap));
+}
+
+function statusLine(e, by, missing, level) {
+  const { minCrew } = state.settings;
+  if (level === 'cancelled') return 'Cancelled';
+  const bits = [];
+  if (by.in.length < minCrew) bits.push(`${minCrew - by.in.length} short`);
+  if (missing.length) bits.push(`no ${missing.join(' or ')}`);
+  if (!bits.length) return 'Crewed';
+  return bits.join(' · ') + (level === 'warn' ? ' (the maybes would cover it)' : '');
+}
+
+function renderTiles(visible, amap) {
+  const { me, settings } = state;
+  if (!visible.length) return '<p class="empty">No race days to show.</p>';
+  let month = '';
+  const out = [];
+  for (const e of visible) {
+    const d = new Date(e.date + 'T12:00:00');
+    const m = d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+    if (m !== month) { if (month) out.push('</div>'); out.push(`<h3 class="month">${m}</h3><div class="tiles">`); month = m; }
+    const { by, missing, level } = assess(e, amap);
+    const mine = amap.get(`${me.id}:${e.id}`)?.status || '';
+    const total = Math.max(settings.minCrew, by.in.length + by.maybe.length);
+    const pct = (n) => `${(100 * n) / total}%`;
+    out.push(`<article class="tile ${level}${e.date < today() ? ' past' : ''}">
+      <div class="tile-top">
+        <div class="date"><span>${d.toLocaleDateString('en-GB', { weekday: 'short' })}</span><b>${d.getDate()}</b><span>${d.toLocaleDateString('en-GB', { month: 'short' })}</span></div>
+        <div class="what"><b>${esc(eventLabel(e))}</b>
+          <span>${e.days > 1 ? `${e.days} days · ` : ''}${e.start_time ? `First gun ${esc(e.start_time)} · ` : ''}${e.status === 'confirmed' ? 'Confirmed' : esc(e.status[0].toUpperCase() + e.status.slice(1)) + ' date'}</span></div>
+        <div class="num"><b>${by.in.length}</b><span>/${settings.minCrew}</span></div>
+      </div>
+      <div class="bar"><i class="in" style="width:${pct(by.in.length)}"></i><i class="maybe" style="width:${pct(by.maybe.length)}"></i></div>
+      <p class="state">${esc(statusLine(e, by, missing, level))}</p>
+      ${e.note ? `<p class="note">${esc(e.note)}</p>` : ''}
+      <div class="who">${by.in.map((c) => avatar(c, 'in')).join('')}${by.maybe.map((c) => avatar(c, 'maybe')).join('')}${by.out.map((c) => avatar(c, 'out')).join('')}</div>
+      ${by.none.length ? `<p class="waiting">Not replied: ${esc(by.none.map((c) => c.name).join(', '))}</p>` : ''}
+      <div class="choose" data-event="${e.id}">
+        ${['in', 'maybe', 'out'].map((st) => `<button data-set="${st}" class="${st}${mine === st ? ' on' : ''}">${{ in: "I'm in", maybe: 'Maybe', out: "Can't" }[st]}</button>`).join('')}
+      </div>
+    </article>`);
+  }
+  out.push('</div>');
+  return out.join('');
+}
+
+function renderGrid(visible, amap) {
+  const { me, settings, crew } = state;
   const people = crew.filter((c) => c.status === 'active').sort((a, b) => (a.id === me.id ? -1 : b.id === me.id ? 1 : 0));
-
   const head = `<tr><th class="sticky">Race day</th><th>Crew</th>${people
-    .map((p) => `<th class="person${p.id === me.id ? ' mine' : ''}" title="${p.id === me.id ? 'Tap to change your name' : esc(p.tags.join(', '))}">${esc(p.name)}${p.tags.length ? `<small>${esc(p.tags.join(', '))}</small>` : ''}</th>`)
+    .map((p) => `<th class="person${p.id === me.id ? ' mine' : ''}" title="${p.id === me.id ? 'Tap to change your name' : esc(p.tags.join(', '))}">${avatar(p)}<span>${esc(p.name)}</span>${p.tags.length ? `<small>${esc(p.tags.join(', '))}</small>` : ''}</th>`)
     .join('')}</tr>`;
-
   const rows = visible.map((e) => {
     const { by, missing, level } = assess(e, amap);
-    const flags = [];
-    if (level === 'cancelled') flags.push('Cancelled');
-    else {
-      if (by.in.length < settings.minCrew) flags.push(`${settings.minCrew - by.in.length} short`);
-      if (missing.length) flags.push(`No ${missing.join(', ')}`);
-    }
     const cells = people.map((p) => {
       const a = amap.get(`${p.id}:${e.id}`);
       const st = a ? a.status : '';
       const editable = p.id === me.id || me.is_admin;
-      return `<td class="cell ${st}${p.id === me.id ? ' mine' : ''}${editable ? ' editable' : ''}" data-crew="${p.id}" data-event="${e.id}" title="${esc(a?.note || '')}">${SYMBOL[st]}</td>`;
+      return `<td class="cell ${st}${p.id === me.id ? ' mine' : ''}${editable ? ' editable' : ''}" data-crew="${p.id}" data-event="${e.id}" title="${esc(a?.note || '')}"><span>${SYMBOL[st]}</span></td>`;
     });
-    const tag = e.status !== 'confirmed' ? `<span class="pill ${esc(e.status)}">${esc(e.status)}</span>` : '';
     return `<tr class="${level}${e.date < today() ? ' past' : ''}">
-      <th class="sticky"><b>${esc(fmtDate(e.date, e.days))}</b><span>${esc(eventLabel(e))}${tag}</span>${e.note ? `<em>${esc(e.note)}</em>` : ''}</th>
-      <td class="count"><b>${by.in.length}</b>/${settings.minCrew}${by.maybe.length ? ` <span class="muted">+${by.maybe.length}?</span>` : ''}${flags.length ? `<span class="flag">${esc(flags.join(' · '))}</span>` : ''}</td>
+      <th class="sticky"><b>${esc(fmtDate(e.date, e.days))}</b><span>${esc(eventLabel(e))}</span></th>
+      <td class="count"><span class="chip"><b>${by.in.length}</b>/${settings.minCrew}${by.maybe.length ? ` +${by.maybe.length}?` : ''}</span>${level !== 'ok' ? `<small>${esc(statusLine(e, by, missing, level).replace(/ \(.*\)/, ''))}</small>` : ''}</td>
       ${cells.join('')}</tr>`;
   });
-
-  app.innerHTML = `
-    <p class="legend">Tap a cell in your column to cycle <span class="cell in">✓ in</span> <span class="cell maybe">? maybe</span> <span class="cell out">✗ out</span>.
-    Rows go <span class="pill ok">green</span> when crewed, <span class="pill warn">amber</span> if the maybes would cover it, <span class="pill short">red</span> when short.
-    Minimum crew ${settings.minCrew}${settings.requiredTags?.length ? `, must include ${esc(settings.requiredTags.join(' and '))}` : ''}.</p>
-    <div class="scroll"><table class="board"><thead>${head}</thead><tbody>${rows.join('') || '<tr><td colspan="99">No race days.</td></tr>'}</tbody></table></div>`;
+  return `<p class="legend">Tap a cell in your column to cycle <span class="key in">✓ in</span> <span class="key maybe">? maybe</span> <span class="key out">✗ out</span>${me.is_admin ? '. As an admin you can edit anyone.' : '.'}</p>
+    <div class="panel scroll"><table class="board"><thead>${head}</thead><tbody>${rows.join('') || '<tr><td colspan="99">No race days.</td></tr>'}</tbody></table></div>`;
 }
 
 async function load() {
@@ -149,20 +206,33 @@ function renderApply(email, me) {
 }
 
 // ---------- interactions ----------
-app.addEventListener('click', async (ev) => {
+app.addEventListener('click', (ev) => {
   const td = ev.target.closest('td.cell.editable');
   if (!td) return;
   const crewId = Number(td.dataset.crew), eventId = Number(td.dataset.event);
   const cur = state.availability.find((a) => a.crew_id === crewId && a.event_id === eventId);
-  const next = NEXT[cur ? cur.status : ''];
-  // optimistic update
+  setMine(crewId, eventId, NEXT[cur ? cur.status : ''] || null);
+});
+
+app.addEventListener('click', (ev) => {
+  const b = ev.target.closest('.choose button[data-set]');
+  if (!b) return;
+  // tapping the current answer again clears it
+  setMine(state.me.id, Number(b.parentElement.dataset.event), b.classList.contains('on') ? null : b.dataset.set);
+});
+
+async function setMine(crewId, eventId, status) {
+  const cur = state.availability.find((a) => a.crew_id === crewId && a.event_id === eventId);
   state.availability = state.availability.filter((a) => a !== cur);
-  if (next) state.availability.push({ crew_id: crewId, event_id: eventId, status: next, note: cur?.note ?? null });
+  if (status) state.availability.push({ crew_id: crewId, event_id: eventId, status, note: cur?.note ?? null });
   render();
   try {
-    await api('/availability', { method: 'PUT', body: { crewId, eventIds: [eventId], status: next || null, note: cur?.note ?? null } });
+    await api('/availability', { method: 'PUT', body: { crewId, eventIds: [eventId], status: status || null, note: cur?.note ?? null } });
   } catch (e) { toast(e.message); load(); }
-});
+}
+
+$('#view-tiles').onclick = () => { view = 'tiles'; localStorage.setItem('view', view); render(); };
+$('#view-grid').onclick = () => { view = 'grid'; localStorage.setItem('view', view); render(); };
 
 $('#show-past').onchange = () => state && render();
 
