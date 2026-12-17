@@ -63,6 +63,30 @@ function assess(event, amap) {
   return { by, missing, level };
 }
 
+// ---------- header photo ----------
+function applyHero(version) {
+  const hero = document.querySelector('.hero');
+  hero.style.backgroundImage = version
+    ? `url(/api/hero?v=${encodeURIComponent(version)}), url(/hero.svg)`
+    : '';
+  hero.classList.toggle('photo', !!version);
+}
+
+// Resize in the browser so uploads stay small (D1 rows are capped at 2 MB).
+async function resizeToJpeg(file, maxW = 2000) {
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, maxW / bmp.width);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bmp.width * scale);
+  canvas.height = Math.round(bmp.height * scale);
+  canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  for (const q of [0.85, 0.75, 0.65, 0.5]) {
+    const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', q));
+    if (blob.size < 1_400_000) return blob;
+  }
+  throw new Error('Could not make that photo small enough');
+}
+
 // ---------- rendering ----------
 let view = new URLSearchParams(location.search).get('view') || localStorage.getItem('view') || 'tiles';
 const initials = (n) => n.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
@@ -72,6 +96,7 @@ const avatar = (c, cls = '') => `<span class="av ${cls}" style="--h:${hue(c.id)}
 function render() {
   const { me, settings, events, crew } = state;
   $('#title').textContent = settings.boat || 'Crew planner';
+  applyHero(settings.heroVersion);
   $('#club').textContent = `${settings.club || ''} · Crew planner`;
   $('#nav').hidden = false;
   $('#btn-admin').hidden = !me.is_admin;
@@ -173,8 +198,9 @@ async function load() {
 
 async function boot() {
   try {
-    const { me, email, boat } = await api('/me');
-    if (boat) $('#title').textContent = `${boat} crew planner`;
+    const { me, email, boat, heroVersion } = await api('/me');
+    if (boat) $('#title').textContent = boat;
+    applyHero(heroVersion);
     if (!me || me.status === 'pending' || me.status === 'removed') return renderApply(email, me);
     await load();
   } catch (e) {
@@ -324,6 +350,8 @@ function renderAdmin() {
       ${c.id === me.id ? '' : `<button data-act="remove" data-id="${c.id}">Remove</button>`}</span>
     </div>`).join('');
 
+  $('#hero-preview').style.backgroundImage = settings.heroVersion ? `url(/api/hero?v=${settings.heroVersion})` : 'url(/hero.svg)';
+  $('#hero-remove').hidden = !settings.heroVersion;
   $('#set-min').value = settings.minCrew;
   $('#set-tags').value = settings.tags.join(', ');
   $('#set-required').innerHTML = settings.tags.map((t) => `<label><input type="checkbox" value="${esc(t)}" ${settings.requiredTags.includes(t) ? 'checked' : ''}> ${esc(t)}</label>`).join('');
@@ -381,6 +409,23 @@ $('#form-add-crew').onsubmit = (ev) => {
   ev.preventDefault();
   adminDo(() => api('/crew', { method: 'POST', body: { name: $('#add-name').value, email: $('#add-email').value } }), 'Crew added').then(() => ev.target.reset());
 };
+$('#hero-file').onchange = async (ev) => {
+  const file = ev.target.files[0];
+  ev.target.value = '';
+  if (!file) return;
+  if (!file.type.startsWith('image/')) return toast('Choose a photo');
+  toast('Uploading photo…');
+  adminDo(async () => {
+    const blob = await resizeToJpeg(file);
+    const res = await fetch('/api/hero', { method: 'PUT', headers: { 'content-type': 'image/jpeg' }, body: blob });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Upload failed');
+  }, 'Header photo updated');
+};
+$('#hero-remove').onclick = () => {
+  if (!confirm('Remove the photo and go back to the illustration?')) return;
+  adminDo(() => api('/hero', { method: 'DELETE' }), 'Photo removed');
+};
+
 $('#form-settings').onsubmit = (ev) => {
   ev.preventDefault();
   const tags = $('#set-tags').value.split(',').map((t) => t.trim()).filter(Boolean);

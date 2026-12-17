@@ -65,6 +65,17 @@
       </form>
     </section>
     <section>
+      <h3>Header photo</h3>
+      <div class="hero-edit">
+        <div id="hero-preview" class="hero-preview"></div>
+        <div>
+          <p class="muted">A wide landscape photo works best. It's resized on your device before uploading.</p>
+          <label class="file-btn primary">Upload photo<input type="file" id="hero-file" accept="image/*" hidden></label>
+          <button id="hero-remove" type="button" hidden>Use the illustration</button>
+        </div>
+      </div>
+    </section>
+    <section>
       <h3>Settings</h3>
       <form id="form-settings">
         <label>Minimum crew <input type="number" id="set-min" min="1" max="30" required></label>

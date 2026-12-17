@@ -51,7 +51,15 @@ export async function onRequest({ request, env, params }) {
   // ---- Routes open to anyone signed in (including people not yet on the crew) ----
   if (path === '/me' && method === 'GET') {
     const settings = await getSettings(db);
-    return json({ email, me, boat: settings.boat, club: settings.club });
+    return json({ email, me, boat: settings.boat, club: settings.club, heroVersion: settings.heroVersion || null });
+  }
+
+  if (path === '/hero' && method === 'GET') {
+    const img = await db.prepare("SELECT mime, data FROM images WHERE key = 'hero'").first();
+    if (!img) return fail(404, 'No photo');
+    return new Response(new Uint8Array(img.data), {
+      headers: { 'content-type': img.mime, 'cache-control': 'private, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' },
+    });
   }
 
   if (path === '/apply' && method === 'POST') {
@@ -169,6 +177,29 @@ export async function onRequest({ request, env, params }) {
     if (b.boat !== undefined) next.boat = String(b.boat).trim().slice(0, 60);
     await db.batch(['minCrew', 'tags', 'requiredTags', 'boat'].map((k) =>
       db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').bind(k, JSON.stringify(next[k]))));
+    return json({ ok: true });
+  }
+
+  if (path === '/hero' && method === 'PUT') {
+    const buf = new Uint8Array(await request.arrayBuffer());
+    if (buf.length > 1_500_000) return fail(413, 'Photo is too big (max 1.5 MB after resizing)');
+    // Only accept JPEG or PNG, checked by magic bytes rather than the declared type.
+    const isJpeg = buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+    const isPng = buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+    if (!isJpeg && !isPng) return fail(415, 'Photo must be a JPEG or PNG');
+    const version = Date.now();
+    await db.batch([
+      db.prepare("INSERT OR REPLACE INTO images (key, mime, data, updated_at) VALUES ('hero', ?, ?, datetime('now'))").bind(isJpeg ? 'image/jpeg' : 'image/png', buf),
+      db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('heroVersion', ?)").bind(JSON.stringify(version)),
+    ]);
+    return json({ ok: true, heroVersion: version });
+  }
+
+  if (path === '/hero' && method === 'DELETE') {
+    await db.batch([
+      db.prepare("DELETE FROM images WHERE key = 'hero'"),
+      db.prepare("DELETE FROM settings WHERE key = 'heroVersion'"),
+    ]);
     return json({ ok: true });
   }
 

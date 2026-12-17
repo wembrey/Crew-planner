@@ -28,10 +28,12 @@ label.toggle, .tags label, fieldset label, .row label { display: inline-flex; ga
 /* ---------- hero ---------- */
 .hero {
   position: relative; min-height: 300px; display: flex; align-items: flex-end;
-  /* Drop your own photo in public/hero.jpg and it replaces the illustration. */
-  background: url(/hero.jpg) center / cover no-repeat, url(/hero.svg) 75% 55% / cover no-repeat, var(--navy);
+  /* Admins can upload a photo, which is set as the first background layer by app.js. */
+  background: url(/hero.svg) 75% 55% / cover no-repeat, var(--navy);
+  background-size: cover; background-position: center, 75% 55%;
   color: #fff;
 }
+.hero.photo { min-height: 340px; }
 .hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgb(8 24 44 / 0) 30%, rgb(8 24 44 / .75)); }
 .hero-inner { position: relative; z-index: 1; width: 100%; max-width: 1200px; margin: 0 auto; padding: 2rem 1.25rem 3.25rem; }
 .eyebrow { margin: 0; text-transform: uppercase; letter-spacing: .14em; font-size: .75rem; font-weight: 700; opacity: .85; }
@@ -176,3 +178,9 @@ table.events input[type=number] { width: 3.5rem; }
   .toolbar .actions button { padding: .45rem .75rem; font-size: .85rem; }
   .tiles { grid-template-columns: 1fr; }
 }
+
+.hero-edit { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
+.hero-preview { width: 260px; aspect-ratio: 16 / 7; border-radius: 14px; background: var(--navy) center / cover no-repeat; box-shadow: var(--shadow); }
+.hero-edit p { margin: 0 0 .6rem; max-width: 22rem; font-size: .85rem; }
+.file-btn { display: inline-flex; margin: 0 .4rem 0 0; padding: .5rem .95rem; border-radius: 999px; cursor: pointer; }
+.file-btn.primary { background: var(--accent); color: #fff; font-weight: 600; }

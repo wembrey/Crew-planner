@@ -22,7 +22,7 @@ Locally, send an `X-Dev-User: someone@example.com` header to act as another pers
 ## Deploy (one-off setup, Cloudflare free plan)
 1. `npx wrangler login`
 2. `npx wrangler d1 create crew-planner` and paste the `database_id` into `wrangler.toml`.
-3. `npm run db:remote` to create the tables and load the season.
+3. `npm run db:remote` to create the tables and load the season. (Later schema changes: `npx wrangler d1 migrations apply crew-planner --remote`.)
 4. `npx wrangler pages project create crew-planner`, then `npm run deploy`.
 5. In the Pages project, add the custom domain `crew.willembrey.co.uk`.
 6. Zero Trust > Access > Applications > Add self-hosted app:
@@ -37,7 +37,7 @@ Locally, send an `X-Dev-User: someone@example.com` header to act as another pers
 The API verifies the Access JWT signature, audience and issuer on every request, and fails closed if Access isn't configured. Never set `DEV_USER_EMAIL` in production.
 
 ## Look and feel
-The header uses an original illustration (`public/hero.svg`). To use your own photo instead, add `public/hero.jpg` (landscape, about 2000px wide) and it takes over automatically.
+The header uses an original illustration (`public/hero.svg`). Admins can upload their own photo under **Admin > Header photo**. The browser resizes it to at most 2000px wide JPEG before upload, and it's stored in D1 (no R2 bucket needed). The server accepts only JPEG or PNG, checked by file signature.
 
 ## Stack
 Cloudflare free plan: Pages (site), Pages Functions (API), D1 (database), Cloudflare Access with email one-time PIN (login). Hosted at crew.willembrey.co.uk.
