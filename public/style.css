@@ -211,3 +211,16 @@ table.events input:disabled, table.events select:disabled { opacity: .6; }
 .series-head h3 { margin: 0; font-size: 1.2rem; }
 .series-head span { color: rgb(255 255 255 / .75); font-size: .85rem; }
 .invite { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; justify-content: space-between; margin-top: 1rem; }
+
+/* header photo focus picker */
+.hero-focus { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1rem; padding: .6rem; border-radius: 14px; }
+.focus-pick { position: relative; flex: 1 1 320px; max-width: 520px; cursor: crosshair; touch-action: none; user-select: none; line-height: 0; }
+.focus-pick img { width: 100%; border-radius: 12px; pointer-events: none; }
+.focus-pick i { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px var(--accent), 0 2px 8px rgb(0 0 0 / .4); pointer-events: none; }
+.focus-previews { display: flex; flex-direction: column; gap: .6rem; flex: 0 1 240px; }
+.focus-previews figure { margin: 0; }
+.focus-previews figcaption { font-size: .75rem; color: var(--muted); margin-top: .2rem; }
+.prev { border-radius: 10px; background: var(--navy) center / cover no-repeat; }
+.prev.wide { width: 240px; aspect-ratio: 1200 / 340; }
+.prev.phone { width: 120px; aspect-ratio: 375 / 210; }
+.savebar[hidden], .hero-focus[hidden], .hero-preview[hidden] { display: none; }

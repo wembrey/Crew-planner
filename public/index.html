@@ -89,8 +89,16 @@
           <div id="hero-preview" class="hero-preview"></div>
           <div>
             <p class="muted">A wide landscape photo works best. It's resized on your device before uploading.</p>
+            <p class="muted" id="hero-focus-help" hidden>Click or drag on the photo to choose the part that stays in view. The two previews show how it looks on a computer and on a phone.</p>
             <label class="file-btn primary">Upload photo<input type="file" id="hero-file" accept="image/*" hidden></label>
             <button id="hero-remove" type="button" hidden>Use the illustration</button>
+          </div>
+        </div>
+        <div id="hero-focus" class="hero-focus" hidden>
+          <div class="focus-pick"><img id="hero-full" alt="Header photo: click to set the focus"><i id="hero-dot"></i></div>
+          <div class="focus-previews">
+            <figure><div id="hero-prev-wide" class="prev wide"></div><figcaption>Computer</figcaption></figure>
+            <figure><div id="hero-prev-phone" class="prev phone"></div><figcaption>Phone</figcaption></figure>
           </div>
         </div>
       </section>

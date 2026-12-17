@@ -68,11 +68,13 @@ function assess(event, amap) {
 }
 
 // ---------- header photo ----------
-function applyHero(version) {
+const focusPos = (f) => `${f?.x ?? 50}% ${f?.y ?? 50}%`;
+function applyHero(version, focus) {
   const hero = document.querySelector('.hero');
   hero.style.backgroundImage = version
     ? `url(/api/boats/${boatSlug}/hero?v=${encodeURIComponent(version)}), url(/hero.svg)`
     : '';
+  hero.style.backgroundPosition = version ? `${focusPos(focus)}, 75% 55%` : '';
   hero.classList.toggle('photo', !!version);
 }
 
@@ -104,7 +106,7 @@ function render() {
   const { me, settings, events, crew } = state;
   $('#title').textContent = state.boat.name;
   document.title = `${state.boat.name} · ${ctx.app.appName || 'Crew planner'}`;
-  applyHero(settings.heroVersion);
+  applyHero(settings.heroVersion, settings.heroFocus);
   $('#club').textContent = [ctx.app.club, ctx.app.appName || 'Crew planner'].filter(Boolean).join(' · ');
   $('#nav').hidden = false;
   $('#btn-admin').hidden = !me.canAdmin;
@@ -415,7 +417,15 @@ function renderAdmin() {
       ${c.id === me.id ? '' : `<button data-act="remove" data-id="${c.id}">Remove</button>`}</span>
     </div>`).join('') || '<p class="muted">No crew yet.</p>';
 
-  $('#hero-preview').style.backgroundImage = settings.heroVersion ? `url(/api/boats/${boatSlug}/hero?v=${settings.heroVersion})` : 'url(/hero.svg)';
+  const heroUrl = settings.heroVersion ? `/api/boats/${boatSlug}/hero?v=${settings.heroVersion}` : '';
+  $('#hero-preview').style.backgroundImage = heroUrl ? `url(${heroUrl})` : 'url(/hero.svg)';
+  $('#hero-preview').hidden = !!heroUrl;
+  $('#hero-focus').hidden = $('#hero-focus-help').hidden = !heroUrl;
+  if (heroUrl) {
+    if (!$('#hero-full').src.endsWith(heroUrl)) $('#hero-full').src = heroUrl;
+    for (const p of ['#hero-prev-wide', '#hero-prev-phone']) $(p).style.backgroundImage = `url(${heroUrl})`;
+    setFocus(settings.heroFocus || { x: 50, y: 50 }, false);
+  }
   $('#hero-remove').hidden = !settings.heroVersion;
   $('#set-name').value = boat.name;
   $('#set-min').value = settings.minCrew;
@@ -569,6 +579,9 @@ async function saveEdits() {
       const requiredTags = [...$('#set-required').querySelectorAll('input:checked')].map((i) => i.value);
       jobs.push(() => bapi('/settings', { method: 'PUT', body: { name: $('#set-name').value, minCrew: Number($('#set-min').value), tags, requiredTags } }));
     }
+    if (kind === 'heroFocus') {
+      jobs.push(() => bapi('/settings', { method: 'PUT', body: { heroFocus } }));
+    }
     if (kind === 'branding') {
       jobs.push(async () => {
         await api('/system/settings', { method: 'PUT', body: { appName: $('#app-name').value, club: $('#app-club').value, clubUrl: $('#app-club-url').value } });
@@ -591,6 +604,29 @@ async function saveEdits() {
   } finally { btn.disabled = false; }
 }
 $('#admin-save').onclick = saveEdits;
+// Header photo focus: click or drag on the full photo; saved with the other admin edits.
+let heroFocus = { x: 50, y: 50 };
+function setFocus(f, markChanged = true) {
+  heroFocus = f;
+  $('#hero-dot').style.left = `${f.x}%`;
+  $('#hero-dot').style.top = `${f.y}%`;
+  for (const p of ['#hero-prev-wide', '#hero-prev-phone']) $(p).style.backgroundPosition = focusPos(f);
+  if (markChanged) { dirty.add('heroFocus'); $('#hero-focus').classList.add('dirty'); updateSaveBar(); }
+  else $('#hero-focus').classList.remove('dirty');
+}
+{
+  const pick = $('.focus-pick');
+  let dragging = false;
+  const at = (ev) => {
+    const r = $('#hero-full').getBoundingClientRect();
+    const c = (v) => Math.min(100, Math.max(0, Math.round(v)));
+    setFocus({ x: c(((ev.clientX - r.left) / r.width) * 100), y: c(((ev.clientY - r.top) / r.height) * 100) });
+  };
+  pick.addEventListener('pointerdown', (ev) => { dragging = true; pick.setPointerCapture(ev.pointerId); at(ev); ev.preventDefault(); });
+  pick.addEventListener('pointermove', (ev) => dragging && at(ev));
+  pick.addEventListener('pointerup', () => { dragging = false; });
+}
+
 $('#copy-invite').onclick = async () => {
   const link = $('#invite-link').href;
   try { await navigator.clipboard.writeText(link); toast('Invite link copied'); } catch { prompt('Copy this invite link:', link); }

@@ -242,6 +242,12 @@ export async function handleApi(request, env, path) {
       if (!Array.isArray(b.tags)) return fail(400, 'tags must be a list');
       next.tags = [...new Set(b.tags.map((t) => String(t).trim().slice(0, 30)).filter(Boolean))];
     }
+    if (b.heroFocus !== undefined) {
+      const clamp = (v) => Math.min(100, Math.max(0, Math.round(Number(v))));
+      const x = clamp(b.heroFocus?.x), y = clamp(b.heroFocus?.y);
+      if (Number.isNaN(x) || Number.isNaN(y)) return fail(400, 'Bad photo focus');
+      next.heroFocus = { x, y };
+    }
     next.requiredTags = cleanTags(b.requiredTags !== undefined ? b.requiredTags : next.requiredTags, next.tags);
     const name = b.name !== undefined ? String(b.name).trim().slice(0, 60) || boat.name : boat.name;
     await db.batch([
