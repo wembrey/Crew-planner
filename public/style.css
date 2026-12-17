@@ -224,3 +224,11 @@ table.events input:disabled, table.events select:disabled { opacity: .6; }
 .prev.wide { width: 240px; aspect-ratio: 1200 / 340; }
 .prev.phone { width: 120px; aspect-ratio: 375 / 210; }
 .savebar[hidden], .hero-focus[hidden], .hero-preview[hidden] { display: none; }
+
+/* pending join requests: banner and a gentle pulse on the Admin button (admins only) */
+.join-alert { display: flex; flex-wrap: wrap; gap: .8rem; align-items: center; justify-content: space-between; margin: 0 0 1rem; padding: .8rem 1rem;
+  border-radius: 16px; background: #fff4d6; color: #5a3d00; border: 1.5px solid #f0b429; }
+@media (prefers-color-scheme: dark) { .join-alert { background: #3a2c08; color: #ffe2a0; } }
+#btn-admin.attention { border-color: var(--accent-2); animation: attention 1.6s ease-in-out infinite; }
+@keyframes attention { 0%, 100% { box-shadow: 0 0 0 0 rgb(226 86 75 / .55); } 50% { box-shadow: 0 0 0 7px rgb(226 86 75 / 0); } }
+@media (prefers-reduced-motion: reduce) { #btn-admin.attention { animation: none; box-shadow: 0 0 0 3px rgb(226 86 75 / .45); } }

@@ -113,6 +113,7 @@ function render() {
   renderBoatPicker();
   const pending = crew.filter((c) => c.status === 'pending').length;
   $('#btn-admin').innerHTML = pending ? `Admin <span class="badge">${pending}</span>` : 'Admin';
+  $('#btn-admin').classList.toggle('attention', !!pending);
   $('#view-tiles').classList.toggle('on', view === 'tiles');
   $('#view-grid').classList.toggle('on', view === 'grid');
 
@@ -127,7 +128,10 @@ function render() {
     : 'No upcoming race days.';
 
   const notCrew = !me.onCrew ? `<p class="notice">You're viewing ${esc(state.boat.name)} as a system admin, not as crew.</p>` : '';
-  const intro = notCrew + `<div class="hello">
+  const waiting = me.canAdmin ? state.crew.filter((c) => c.status === 'pending').length : 0;
+  const joinBanner = waiting
+    ? `<div class="join-alert" role="status"><span>🙋 <b>${waiting} join request${waiting > 1 ? 's' : ''} waiting</b> for your approval.</span><button class="primary" data-review-joins>Review</button></div>` : '';
+  const intro = joinBanner + notCrew + `<div class="hello">
       <h2>Hi ${esc(dn(me))}</h2>
       <p>${mineBlank ? `You haven't answered ${mineBlank} upcoming race day${mineBlank > 1 ? 's' : ''} yet.` : "You've answered every upcoming race day. Thanks!"}
       We need ${settings.minCrew} crew${settings.requiredTags?.length ? `, including ${esc(settings.requiredTags.join(' and '))}` : ''}.</p>
@@ -378,6 +382,7 @@ function showTab(t) {
   if (t === 'system') loadSystem();
 }
 $('#admin-tabs').onclick = (ev) => { const b = ev.target.closest('button[data-tab]'); if (b) showTab(b.dataset.tab); };
+app.addEventListener('click', (ev) => { if (ev.target.closest('[data-review-joins]')) { adminTab = 'crew'; $('#btn-admin').click(); } });
 $('#btn-admin').onclick = () => { renderAdmin(); showTab(adminTab); $('#dlg-admin').showModal(); };
 function closeAdmin() {
   if (!confirmDiscard()) return;
