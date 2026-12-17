@@ -5,6 +5,11 @@ compatibility_date = "2026-12-01"
 routes = [{ pattern = "crew.willembrey.co.uk", custom_domain = true }]
 workers_dev = false
 
+# Workers Logs (enabled in the dashboard too; kept here so deploys keep it on).
+[observability.logs]
+enabled = true
+invocation_logs = true
+
 # Static site in public/, API and Access hooks handled by the Worker first.
 [assets]
 directory = "public"
