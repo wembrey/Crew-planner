@@ -184,3 +184,17 @@ table.events input[type=number] { width: 3.5rem; }
 .hero-edit p { margin: 0 0 .6rem; max-width: 22rem; font-size: .85rem; }
 .file-btn { display: inline-flex; margin: 0 .4rem 0 0; padding: .5rem .95rem; border-radius: 999px; cursor: pointer; }
 .file-btn.primary { background: var(--accent); color: #fff; font-weight: 600; }
+
+/* ---------- multi-boat and admin extras ---------- */
+.toolbar .left { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+#boat-picker { border-radius: 999px; font-weight: 600; padding: .45rem .9rem; }
+.notice { background: var(--warn); color: var(--warn-fg); border-radius: 12px; padding: .6rem .9rem; margin: .5rem; }
+.banner { background: linear-gradient(90deg, var(--ok), var(--card)); color: var(--fg); border-radius: 14px; padding: .8rem 1rem; margin-top: 1rem; box-shadow: var(--shadow); }
+.small { font-size: .8rem; }
+.tabs { margin-top: .8rem; flex-wrap: wrap; }
+.who-cell { display: inline-flex; gap: .6rem; align-items: center; }
+.log { padding: .35rem 0; border-bottom: 1px solid var(--line); font-size: .85rem; }
+.log time { color: var(--muted); display: inline-block; min-width: 6.5rem; }
+table.events tr.fresh td { background: var(--ok); }
+table.events input:disabled, table.events select:disabled { opacity: .6; }
+.card a { color: var(--accent); font-weight: 600; }

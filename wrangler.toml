@@ -1,6 +1,17 @@
 name = "crew-planner"
+main = "src/worker.js"
 compatibility_date = "2026-12-01"
-pages_build_output_dir = "public"
+
+# Static site in public/, API and Access hooks handled by the Worker first.
+[assets]
+directory = "public"
+binding = "ASSETS"
+html_handling = "auto-trailing-slash"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*", "/ext/*"]
+
+routes = [{ pattern = "crew.willembrey.co.uk", custom_domain = true }]
+workers_dev = false
 
 [[d1_databases]]
 binding = "DB"
@@ -8,9 +19,18 @@ database_name = "crew-planner"
 database_id = "REPLACE_WITH_D1_DATABASE_ID"
 migrations_dir = "migrations"
 
+# Admin notifications via Cloudflare Email Service. On the free plan recipients
+# must be verified destination addresses (Email > Email Routing > Destination addresses).
+[[send_email]]
+name = "EMAIL"
+
 [vars]
-# Set these after creating the Cloudflare Access application (see README).
-ACCESS_TEAM_DOMAIN = ""
-ACCESS_AUD = ""
-# Comma-separated emails that become admins on first sign-in. Set as a secret, not here:
-#   npx wrangler pages secret put BOOTSTRAP_ADMINS
+ACCESS_TEAM_DOMAIN = ""        # e.g. https://yourteam.cloudflareaccess.com
+ACCESS_AUD = ""                # Application Audience tag of the Access app
+MAIL_FROM = ""                 # e.g. crew@willembrey.co.uk (on the onboarded sending domain)
+TURNSTILE_SITE_KEY = ""
+# Secrets (npx wrangler secret put NAME):
+#   BOOTSTRAP_ADMINS      your email, makes you admin on first sign-in
+#   EXT_EVAL_PRIVATE_JWK  output of: node scripts/gen-eval-key.mjs
+#   TURNSTILE_SECRET      Turnstile secret key
+#   RATE_SALT             any random string

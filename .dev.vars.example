@@ -1,2 +1,5 @@
+# Local development only. Never set DEV_USER_EMAIL in production.
 DEV_USER_EMAIL=skipper@example.com
 BOOTSTRAP_ADMINS=skipper@example.com
+MAIL_FROM=crew@example.com
+# EXT_EVAL_PRIVATE_JWK=<output of node scripts/gen-eval-key.mjs>

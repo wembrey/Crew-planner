@@ -5,7 +5,7 @@
 
 let jwksCache = { keys: null, fetchedAt: 0 };
 
-function b64urlToBytes(s) {
+export function b64urlToBytes(s) {
   s = s.replace(/-/g, '+').replace(/_/g, '/');
   while (s.length % 4) s += '=';
   return Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -21,8 +21,8 @@ async function getKeys(teamDomain, force = false) {
   return keys;
 }
 
-export async function verifyAccessJwt(token, env) {
-  const [h, p, s] = token.split('.');
+export async function verifyAccessJwt(token, env, { checkAudience = true } = {}) {
+  const [h, p, s] = String(token || '').split('.');
   if (!h || !p || !s) throw new Error('Malformed token');
   const header = JSON.parse(new TextDecoder().decode(b64urlToBytes(h)));
   const payload = JSON.parse(new TextDecoder().decode(b64urlToBytes(p)));
@@ -41,10 +41,11 @@ export async function verifyAccessJwt(token, env) {
   if (!ok) throw new Error('Bad signature');
 
   const now = Math.floor(Date.now() / 1000);
+  if (!payload.exp || payload.exp < now - 30) throw new Error('Token expired');
+  if (!checkAudience) return payload; // External Evaluation requests: signature + expiry only
   const aud = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
   if (!aud.includes(env.ACCESS_AUD)) throw new Error('Wrong audience');
   if (payload.iss !== env.ACCESS_TEAM_DOMAIN) throw new Error('Wrong issuer');
-  if (payload.exp && payload.exp < now - 30) throw new Error('Token expired');
   if (!payload.email) throw new Error('No email in token');
   return payload.email.toLowerCase();
 }

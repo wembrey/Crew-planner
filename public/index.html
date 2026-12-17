@@ -18,9 +18,12 @@
   </header>
 
   <div class="toolbar" id="nav" hidden>
-    <div class="seg" role="tablist">
-      <button id="view-tiles" class="on" role="tab">Race days</button>
-      <button id="view-grid" role="tab">Crew grid</button>
+    <div class="left">
+      <select id="boat-picker" hidden aria-label="Boat"></select>
+      <div class="seg" role="tablist">
+        <button id="view-tiles" class="on" role="tab">Race days</button>
+        <button id="view-grid" role="tab">Crew grid</button>
+      </div>
     </div>
     <div class="actions">
       <button id="btn-summary" class="primary">Copy WhatsApp summary</button>
@@ -53,48 +56,109 @@
   </dialog>
 
   <dialog id="dlg-admin" class="wide">
-    <div class="dlg-head"><h2>Admin</h2><button id="admin-close">Close</button></div>
-    <section id="admin-pending"></section>
-    <section>
-      <h3>Crew</h3>
-      <div id="admin-crew"></div>
-      <form id="form-add-crew" class="inline">
-        <input type="text" id="add-name" placeholder="Name" required maxlength="60">
-        <input type="email" id="add-email" placeholder="Email" required>
-        <button class="primary">Add crew</button>
-      </form>
-    </section>
-    <section>
-      <h3>Header photo</h3>
-      <div class="hero-edit">
-        <div id="hero-preview" class="hero-preview"></div>
-        <div>
-          <p class="muted">A wide landscape photo works best. It's resized on your device before uploading.</p>
-          <label class="file-btn primary">Upload photo<input type="file" id="hero-file" accept="image/*" hidden></label>
-          <button id="hero-remove" type="button" hidden>Use the illustration</button>
+    <div class="dlg-head"><h2 id="admin-title">Admin</h2><button id="admin-close">Close</button></div>
+    <div class="seg tabs" id="admin-tabs">
+      <button data-tab="crew" class="on">Crew</button>
+      <button data-tab="boat">Boat</button>
+      <button data-tab="races">Race days</button>
+      <button data-tab="activity">Activity</button>
+      <button data-tab="system" id="tab-system" hidden>System</button>
+    </div>
+
+    <div class="tab" data-tab="crew">
+      <div id="new-banner"></div>
+      <section id="admin-pending"></section>
+      <section>
+        <h3>Crew, newest first</h3>
+        <div id="admin-crew"></div>
+        <form id="form-add-crew" class="inline">
+          <input type="text" id="add-name" placeholder="Name" required maxlength="60">
+          <input type="email" id="add-email" placeholder="Email" required>
+          <button class="primary">Add crew</button>
+        </form>
+        <p class="muted small">Adding someone here is all it takes: they can sign in straight away with a code emailed to them.</p>
+      </section>
+    </div>
+
+    <div class="tab" data-tab="boat" hidden>
+      <section>
+        <h3>Header photo</h3>
+        <div class="hero-edit">
+          <div id="hero-preview" class="hero-preview"></div>
+          <div>
+            <p class="muted">A wide landscape photo works best. It's resized on your device before uploading.</p>
+            <label class="file-btn primary">Upload photo<input type="file" id="hero-file" accept="image/*" hidden></label>
+            <button id="hero-remove" type="button" hidden>Use the illustration</button>
+          </div>
         </div>
-      </div>
-    </section>
-    <section>
-      <h3>Settings</h3>
-      <form id="form-settings">
-        <label>Minimum crew <input type="number" id="set-min" min="1" max="30" required></label>
-        <label>Tags (comma separated) <input type="text" id="set-tags"></label>
-        <fieldset><legend>Tags that must be present on a race day</legend><div id="set-required"></div></fieldset>
-        <button class="primary">Save settings</button>
-      </form>
-    </section>
-    <section>
-      <h3>Race days</h3>
-      <div id="admin-events"></div>
-      <form id="form-add-event" class="inline">
-        <input type="date" id="ev-date" required>
-        <input type="text" id="ev-series" placeholder="Series / event" required maxlength="60">
-        <input type="number" id="ev-race" placeholder="Race #" min="1" max="99">
-        <input type="number" id="ev-days" placeholder="Days" min="1" max="7" value="1">
-        <button class="primary">Add race day</button>
-      </form>
-    </section>
+      </section>
+      <section>
+        <h3>Crew settings</h3>
+        <form id="form-settings">
+          <label>Boat name <input type="text" id="set-name" maxlength="60" required></label>
+          <label>Minimum crew <input type="number" id="set-min" min="1" max="30" required></label>
+          <label>Tags (comma separated) <input type="text" id="set-tags"></label>
+          <fieldset><legend>Tags that must be present on a race day</legend><div id="set-required"></div></fieldset>
+          <button class="primary">Save settings</button>
+        </form>
+      </section>
+    </div>
+
+    <div class="tab" data-tab="races" hidden>
+      <section>
+        <p class="muted small" id="races-help"></p>
+        <div id="admin-events"></div>
+        <form id="form-add-event" class="inline">
+          <input type="date" id="ev-date" required>
+          <input type="text" id="ev-series" placeholder="Series / event" required maxlength="60">
+          <input type="number" id="ev-race" placeholder="Race #" min="1" max="99">
+          <input type="number" id="ev-days" placeholder="Days" min="1" max="7" value="1">
+          <label class="toggle" id="ev-club-wrap" hidden><input type="checkbox" id="ev-club"> Club calendar</label>
+          <button class="primary">Add race day</button>
+        </form>
+      </section>
+    </div>
+
+    <div class="tab" data-tab="activity" hidden>
+      <section><h3>Recent changes</h3><div id="admin-audit"></div></section>
+    </div>
+
+    <div class="tab" data-tab="system" hidden>
+      <section>
+        <h3>Boats</h3>
+        <div id="sys-boats"></div>
+        <form id="form-add-boat" class="inline">
+          <input type="text" id="boat-name" placeholder="Boat name" required maxlength="60">
+          <input type="text" id="boat-admin-name" placeholder="Crew admin name" maxlength="60">
+          <input type="email" id="boat-admin-email" placeholder="Crew admin email">
+          <button class="primary">Add boat</button>
+        </form>
+      </section>
+      <section>
+        <h3>System admins</h3>
+        <p class="muted small">System admins can see every boat, manage the club calendar, and get an email whenever any admin role changes.</p>
+        <div id="sys-admins"></div>
+        <form id="form-add-sysadmin" class="inline">
+          <input type="text" id="sys-name" placeholder="Name" maxlength="60">
+          <input type="email" id="sys-email" placeholder="Email" required>
+          <button class="primary">Add system admin</button>
+        </form>
+      </section>
+      <section>
+        <h3>Everyone, by joining date</h3>
+        <div id="sys-members"></div>
+      </section>
+      <section>
+        <h3>Branding</h3>
+        <form id="form-app" class="inline">
+          <input type="text" id="app-name" placeholder="App name" maxlength="120">
+          <input type="text" id="app-club" placeholder="Club" maxlength="120">
+          <input type="url" id="app-club-url" placeholder="Club race page URL" maxlength="120">
+          <button class="primary">Save</button>
+        </form>
+      </section>
+      <section><h3>All activity</h3><div id="sys-audit"></div></section>
+    </div>
   </dialog>
 
   <div id="toast" role="status" hidden></div>

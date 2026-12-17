@@ -1,6 +1,8 @@
 const $ = (s) => document.querySelector(s);
 const app = $('#app');
-let state = null; // { me, settings, events, crew, availability }
+let state = null; // { me, boat, settings, events, crew, availability }
+let ctx = null;   // { email, user, boats, app }
+let boatSlug = null;
 
 // ---------- helpers ----------
 async function api(path, opts = {}) {
@@ -13,6 +15,8 @@ async function api(path, opts = {}) {
   if (!res.ok) throw Object.assign(new Error(data.error || res.statusText), { status: res.status });
   return data;
 }
+
+const bapi = (path, opts) => api(`/boats/${boatSlug}${path}`, opts);
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -40,7 +44,7 @@ const SYMBOL = { in: '✓', maybe: '?', out: '✗', '': '' };
 
 function availMap() {
   const m = new Map();
-  for (const a of state.availability) m.set(`${a.crew_id}:${a.event_id}`, a);
+  for (const a of state.availability) m.set(`${a.user_id}:${a.event_id}`, a);
   return m;
 }
 
@@ -67,7 +71,7 @@ function assess(event, amap) {
 function applyHero(version) {
   const hero = document.querySelector('.hero');
   hero.style.backgroundImage = version
-    ? `url(/api/hero?v=${encodeURIComponent(version)}), url(/hero.svg)`
+    ? `url(/api/boats/${boatSlug}/hero?v=${encodeURIComponent(version)}), url(/hero.svg)`
     : '';
   hero.classList.toggle('photo', !!version);
 }
@@ -95,11 +99,13 @@ const avatar = (c, cls = '') => `<span class="av ${cls}" style="--h:${hue(c.id)}
 
 function render() {
   const { me, settings, events, crew } = state;
-  $('#title').textContent = settings.boat || 'Crew planner';
+  $('#title').textContent = state.boat.name;
+  document.title = `${state.boat.name} · ${ctx.app.appName || 'Crew planner'}`;
   applyHero(settings.heroVersion);
-  $('#club').textContent = `${settings.club || ''} · Crew planner`;
+  $('#club').textContent = [ctx.app.club, ctx.app.appName || 'Crew planner'].filter(Boolean).join(' · ');
   $('#nav').hidden = false;
-  $('#btn-admin').hidden = !me.is_admin;
+  $('#btn-admin').hidden = !me.canAdmin;
+  renderBoatPicker();
   const pending = crew.filter((c) => c.status === 'pending').length;
   $('#btn-admin').innerHTML = pending ? `Admin <span class="badge">${pending}</span>` : 'Admin';
   $('#view-tiles').classList.toggle('on', view === 'tiles');
@@ -115,7 +121,8 @@ function render() {
     ? `Next up: ${fmtDate(upcoming[0].date, upcoming[0].days)}, ${eventLabel(upcoming[0])}. ${shortSoon ? `${shortSoon} of the next 6 race days need more crew.` : 'The next 6 race days are crewed.'}`
     : 'No upcoming race days.';
 
-  const intro = `<div class="hello">
+  const notCrew = !me.onCrew ? `<p class="notice">You're viewing ${esc(state.boat.name)} as a system admin, not as crew.</p>` : '';
+  const intro = notCrew + `<div class="hello">
       <h2>Hi ${esc(me.name)}</h2>
       <p>${mineBlank ? `You haven't answered ${mineBlank} upcoming race day${mineBlank > 1 ? 's' : ''} yet.` : "You've answered every upcoming race day. Thanks!"}
       We need ${settings.minCrew} crew${settings.requiredTags?.length ? `, including ${esc(settings.requiredTags.join(' and '))}` : ''}.</p>
@@ -159,7 +166,7 @@ function renderTiles(visible, amap) {
       ${e.note ? `<p class="note">${esc(e.note)}</p>` : ''}
       <div class="who">${by.in.map((c) => avatar(c, 'in')).join('')}${by.maybe.map((c) => avatar(c, 'maybe')).join('')}${by.out.map((c) => avatar(c, 'out')).join('')}</div>
       ${by.none.length ? `<p class="waiting">Not replied: ${esc(by.none.map((c) => c.name).join(', '))}</p>` : ''}
-      <div class="choose" data-event="${e.id}">
+      <div class="choose" data-event="${e.id}" ${me.onCrew ? '' : 'hidden'}>
         ${['in', 'maybe', 'out'].map((st) => `<button data-set="${st}" class="${st}${mine === st ? ' on' : ''}">${{ in: "I'm in", maybe: 'Maybe', out: "Can't" }[st]}</button>`).join('')}
       </div>
     </article>`);
@@ -179,7 +186,7 @@ function renderGrid(visible, amap) {
     const cells = people.map((p) => {
       const a = amap.get(`${p.id}:${e.id}`);
       const st = a ? a.status : '';
-      const editable = p.id === me.id || me.is_admin;
+      const editable = p.id === me.id || me.canAdmin;
       return `<td class="cell ${st}${p.id === me.id ? ' mine' : ''}${editable ? ' editable' : ''}" data-crew="${p.id}" data-event="${e.id}" title="${esc(a?.note || '')}"><span>${SYMBOL[st]}</span></td>`;
     });
     return `<tr class="${level}${e.date < today() ? ' past' : ''}">
@@ -187,48 +194,42 @@ function renderGrid(visible, amap) {
       <td class="count"><span class="chip"><b>${by.in.length}</b>/${settings.minCrew}${by.maybe.length ? ` +${by.maybe.length}?` : ''}</span>${level !== 'ok' ? `<small>${esc(statusLine(e, by, missing, level).replace(/ \(.*\)/, ''))}</small>` : ''}</td>
       ${cells.join('')}</tr>`;
   });
-  return `<p class="legend">Tap a cell in your column to cycle <span class="key in">✓ in</span> <span class="key maybe">? maybe</span> <span class="key out">✗ out</span>${me.is_admin ? '. As an admin you can edit anyone.' : '.'}</p>
+  return `<p class="legend">Tap a cell in your column to cycle <span class="key in">✓ in</span> <span class="key maybe">? maybe</span> <span class="key out">✗ out</span>${me.canAdmin ? '. As an admin you can edit anyone.' : '.'}</p>
     <div class="panel scroll"><table class="board"><thead>${head}</thead><tbody>${rows.join('') || '<tr><td colspan="99">No race days.</td></tr>'}</tbody></table></div>`;
 }
 
 async function load() {
-  state = await api('/board');
+  state = await bapi('/board');
   render();
 }
 
+function renderBoatPicker() {
+  let sel = $('#boat-picker');
+  if (ctx.boats.length < 2) { if (sel) sel.hidden = true; return; }
+  sel.hidden = false;
+  sel.innerHTML = ctx.boats.map((b) => `<option value="${esc(b.slug)}" ${b.slug === boatSlug ? 'selected' : ''}>${esc(b.name)}${b.notCrew ? ' (admin view)' : ''}</option>`).join('');
+}
+$('#boat-picker').onchange = (ev) => { boatSlug = ev.target.value; localStorage.setItem('boat', boatSlug); load(); };
+
 async function boot() {
   try {
-    const { me, email, boat, heroVersion } = await api('/me');
-    if (boat) $('#title').textContent = boat;
-    applyHero(heroVersion);
-    if (!me || me.status === 'pending' || me.status === 'removed') return renderApply(email, me);
+    ctx = await api('/me');
+    if (ctx.app?.appName) document.title = ctx.app.appName;
+    if (!ctx.boats.length) return renderNotCrew();
+    const want = new URLSearchParams(location.search).get('boat') || localStorage.getItem('boat');
+    boatSlug = (ctx.boats.find((b) => b.slug === want) || ctx.boats.find((b) => !b.notCrew) || ctx.boats[0]).slug;
     await load();
+    if (location.hash === '#admin' && state.me.canAdmin) $('#btn-admin').click();
   } catch (e) {
-    app.innerHTML = `<p class="error">${esc(e.message)}</p>`;
+    if (e.status === 403) return renderNotCrew();
+    app.innerHTML = `<div class="card"><p class="error">${esc(e.message)}</p></div>`;
   }
 }
 
-function renderApply(email, me) {
-  if (me?.status === 'pending') {
-    app.innerHTML = `<div class="card"><h2>Thanks, ${esc(me.name)}</h2><p>Your request to join is waiting for an admin to approve it. You're signed in as ${esc(email)}.</p></div>`;
-    return;
-  }
-  if (me?.status === 'removed') {
-    app.innerHTML = `<div class="card"><p>You're not on the crew list at the moment. Ask the skipper to add you back.</p></div>`;
-    return;
-  }
-  app.innerHTML = `<div class="card"><h2>Ask to join the crew</h2>
-    <p>You're signed in as ${esc(email)}, which isn't on the crew list yet. Send a request and an admin will approve it.</p>
-    <form id="form-apply"><label>Your name <input id="apply-name" required maxlength="60"></label>
-    <label>Message (optional) <input id="apply-note" maxlength="300" placeholder="e.g. Sailed with you in the Frostbite"></label>
-    <button class="primary">Request to join</button></form></div>`;
-  $('#form-apply').onsubmit = async (ev) => {
-    ev.preventDefault();
-    try {
-      await api('/apply', { method: 'POST', body: { name: $('#apply-name').value, note: $('#apply-note').value } });
-      boot();
-    } catch (e) { toast(e.message); }
-  };
+function renderNotCrew() {
+  const pending = ctx?.pending?.length ? `<p>Your request to join ${esc(ctx.pending.join(', '))} is waiting for a crew admin.</p>` : '';
+  app.innerHTML = `<div class="card"><h2>You're not on a crew yet</h2>${pending}
+    <p>Signed in as ${esc(ctx?.email || '')}. Ask a skipper to add you, or <a href="/join">send a request to join</a>.</p></div>`;
 }
 
 // ---------- interactions ----------
@@ -236,7 +237,7 @@ app.addEventListener('click', (ev) => {
   const td = ev.target.closest('td.cell.editable');
   if (!td) return;
   const crewId = Number(td.dataset.crew), eventId = Number(td.dataset.event);
-  const cur = state.availability.find((a) => a.crew_id === crewId && a.event_id === eventId);
+  const cur = state.availability.find((a) => a.user_id === crewId && a.event_id === eventId);
   setMine(crewId, eventId, NEXT[cur ? cur.status : ''] || null);
 });
 
@@ -248,12 +249,12 @@ app.addEventListener('click', (ev) => {
 });
 
 async function setMine(crewId, eventId, status) {
-  const cur = state.availability.find((a) => a.crew_id === crewId && a.event_id === eventId);
+  const cur = state.availability.find((a) => a.user_id === crewId && a.event_id === eventId);
   state.availability = state.availability.filter((a) => a !== cur);
-  if (status) state.availability.push({ crew_id: crewId, event_id: eventId, status, note: cur?.note ?? null });
+  if (status) state.availability.push({ user_id: crewId, event_id: eventId, status, note: cur?.note ?? null });
   render();
   try {
-    await api('/availability', { method: 'PUT', body: { crewId, eventIds: [eventId], status: status || null, note: cur?.note ?? null } });
+    await bapi('/availability', { method: 'PUT', body: { userId: crewId, eventIds: [eventId], status: status || null, note: cur?.note ?? null } });
   } catch (e) { toast(e.message); load(); }
 }
 
@@ -268,7 +269,7 @@ app.addEventListener('click', async (ev) => {
   if (!th) return;
   const name = prompt('Your name as the crew will see it:', state.me.name);
   if (!name || !name.trim()) return;
-  try { await api('/me/name', { method: 'PUT', body: { name } }); await load(); } catch (e) { toast(e.message); }
+  try { await api('/me/name', { method: 'PUT', body: { name } }); ctx.user.name = name; await load(); } catch (e) { toast(e.message); }
 });
 
 // Range dialog
@@ -288,7 +289,7 @@ function updateRangeCount() {
 $('#range-from').oninput = $('#range-to').oninput = updateRangeCount;
 $('#btn-range').onclick = () => {
   const who = $('#range-who');
-  $('#range-who-wrap').hidden = !state.me.is_admin;
+  $('#range-who-wrap').hidden = !state.me.canAdmin;
   who.innerHTML = state.crew.filter((c) => c.status === 'active')
     .map((c) => `<option value="${c.id}" ${c.id === state.me.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
   $('#range-from').value = $('#range-to').value = '';
@@ -300,9 +301,9 @@ $('#dlg-range').onclose = async () => {
   const ids = rangeEvents().map((e) => e.id);
   if (!ids.length) return toast('No race days in that range');
   try {
-    await api('/availability', {
+    await bapi('/availability', {
       method: 'PUT',
-      body: { crewId: Number($('#range-who').value || state.me.id), eventIds: ids, status: $('#range-status').value || null, note: $('#range-note').value || null },
+      body: { userId: Number($('#range-who').value || state.me.id), eventIds: ids, status: $('#range-status').value || null, note: $('#range-note').value || null },
     });
     toast(`Updated ${ids.length} race day${ids.length > 1 ? 's' : ''}`);
     load();
@@ -313,7 +314,7 @@ $('#dlg-range').onclose = async () => {
 $('#btn-summary').onclick = async () => {
   const amap = availMap();
   const next = state.events.filter((e) => e.date >= today() && e.status !== 'cancelled').slice(0, 4);
-  const lines = [`⛵ ${state.settings.boat} crew – next ${next.length} race days (need ${state.settings.minCrew})`, ''];
+  const lines = [`⛵ ${state.boat.name} crew – next ${next.length} race days (need ${state.settings.minCrew})`, ''];
   for (const e of next) {
     const { by, missing, level } = assess(e, amap);
     const icon = level === 'ok' ? '✅' : level === 'warn' ? '🟠' : '🔴';
@@ -331,42 +332,110 @@ $('#btn-summary').onclick = async () => {
 };
 
 // ---------- admin ----------
-$('#btn-admin').onclick = () => { renderAdmin(); $('#dlg-admin').showModal(); };
-$('#admin-close').onclick = () => $('#dlg-admin').close();
+const fmtDay = (ts) => (ts ? new Date(ts.replace(' ', 'T') + 'Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+const daysAgo = (ts) => (ts ? (Date.now() - new Date(ts.replace(' ', 'T') + 'Z')) / 864e5 : Infinity);
+const ACTIONS = {
+  crew_added: 'added', crew_removed: 'removed', crew_readded: 're-added', crew_updated: 'updated',
+  join_requested: 'asked to join', join_approved: 'approved', join_rejected: 'rejected',
+  crew_admin_granted: 'made crew admin', crew_admin_revoked: 'removed crew admin from',
+  system_admin_granted: 'made system admin', system_admin_revoked: 'removed system admin from',
+  settings_changed: 'changed crew settings', photo_uploaded: 'uploaded a header photo', boat_created: 'created boat',
+  boat_updated: 'updated boat', app_settings_changed: 'changed branding',
+};
+const auditRow = (a) => `<div class="log"><time>${esc(fmtDay(a.at))}</time> <b>${esc(a.actor_email)}</b> ${esc(ACTIONS[a.action] || a.action)} ${a.target_email && a.target_email !== a.actor_email ? `<b>${esc(a.target_email)}</b>` : ''}${a.boat ? ` <span class="muted">· ${esc(a.boat)}</span>` : ''}</div>`;
+
+let adminTab = 'crew';
+function showTab(t) {
+  adminTab = t;
+  document.querySelectorAll('#admin-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
+  document.querySelectorAll('#dlg-admin .tab').forEach((d) => (d.hidden = d.dataset.tab !== t));
+  if (t === 'activity') loadAudit();
+  if (t === 'system') loadSystem();
+}
+$('#admin-tabs').onclick = (ev) => { const b = ev.target.closest('button[data-tab]'); if (b) showTab(b.dataset.tab); };
+$('#btn-admin').onclick = () => { renderAdmin(); showTab(adminTab); $('#dlg-admin').showModal(); };
+$('#admin-close').onclick = () => { $('#dlg-admin').close(); if (location.hash === '#admin') history.replaceState(null, '', location.pathname + location.search); };
 
 function renderAdmin() {
-  const { crew, settings, events, me } = state;
+  const { crew, settings, events, me, boat } = state;
+  $('#admin-title').textContent = `${boat.name} admin`;
+  $('#tab-system').hidden = !me.isSystemAdmin;
+
+  // New members banner
+  const fresh = crew.filter((c) => c.status === 'active' && daysAgo(c.joined_at) <= 30);
+  $('#new-banner').innerHTML = fresh.length
+    ? `<div class="banner">🎉 <b>New crew in the last 30 days:</b> ${fresh.map((c) => `${esc(c.name)} <span class="muted">(${esc(fmtDay(c.joined_at))})</span>`).join(', ')}</div>` : '';
+
   const pending = crew.filter((c) => c.status === 'pending');
   $('#admin-pending').innerHTML = pending.length
-    ? `<h3>Waiting for approval</h3>${pending.map((p) => `<div class="row"><span><b>${esc(p.name)}</b> ${esc(p.email)}${p.apply_note ? `<em>${esc(p.apply_note)}</em>` : ''}</span>
-        <span><button data-act="approve" data-id="${p.id}" class="primary">Approve</button><button data-act="reject" data-id="${p.id}">Reject</button></span></div>`).join('')}`
+    ? `<h3>Waiting for approval</h3>${pending.map((p) => `<div class="row"><span><b>${esc(p.name)}</b> ${esc(p.email)} <span class="muted small">asked ${esc(fmtDay(p.requested_at))}</span>${p.apply_note ? `<em>“${esc(p.apply_note)}”</em>` : ''}</span>
+        <span><button data-act="approve" data-id="${p.id}" class="primary">Approve</button> <button data-act="reject" data-id="${p.id}">Reject</button></span></div>`).join('')}`
     : '';
 
-  $('#admin-crew').innerHTML = crew.filter((c) => c.status === 'active').map((c) => `
+  const members = crew.filter((c) => c.status === 'active').sort((a, b) => (b.joined_at || '').localeCompare(a.joined_at || ''));
+  $('#admin-crew').innerHTML = members.map((c) => `
     <div class="row crew-row" data-id="${c.id}">
-      <span><b>${esc(c.name)}</b> <small>${esc(c.email)}</small></span>
+      <span class="who-cell">${avatar(c)}<span><b>${esc(c.name)}</b> <small class="muted">${esc(c.email)}</small><br><small class="muted">Joined ${esc(fmtDay(c.joined_at) || 'before records began')}</small></span></span>
       <span class="tags">${settings.tags.map((t) => `<label><input type="checkbox" data-tag="${esc(t)}" ${c.tags.includes(t) ? 'checked' : ''}> ${esc(t)}</label>`).join('')}</span>
-      <span><label><input type="checkbox" data-admin ${c.is_admin ? 'checked' : ''} ${c.id === me.id ? 'disabled' : ''}> Admin</label>
+      <span><label><input type="checkbox" data-admin ${c.is_admin ? 'checked' : ''} ${c.id === me.id && !me.isSystemAdmin ? 'disabled' : ''}> Crew admin</label>
       ${c.id === me.id ? '' : `<button data-act="remove" data-id="${c.id}">Remove</button>`}</span>
-    </div>`).join('');
+    </div>`).join('') || '<p class="muted">No crew yet.</p>';
 
-  $('#hero-preview').style.backgroundImage = settings.heroVersion ? `url(/api/hero?v=${settings.heroVersion})` : 'url(/hero.svg)';
+  $('#hero-preview').style.backgroundImage = settings.heroVersion ? `url(/api/boats/${boatSlug}/hero?v=${settings.heroVersion})` : 'url(/hero.svg)';
   $('#hero-remove').hidden = !settings.heroVersion;
+  $('#set-name').value = boat.name;
   $('#set-min').value = settings.minCrew;
   $('#set-tags').value = settings.tags.join(', ');
   $('#set-required').innerHTML = settings.tags.map((t) => `<label><input type="checkbox" value="${esc(t)}" ${settings.requiredTags.includes(t) ? 'checked' : ''}> ${esc(t)}</label>`).join('');
 
-  $('#admin-events').innerHTML = `<table class="events"><tr><th>Date</th><th>Days</th><th>Event</th><th>Status</th><th>Note</th><th></th></tr>${events.map((e) => `
-    <tr data-id="${e.id}"><td><input type="date" data-f="date" value="${e.date}"></td>
-    <td><input type="number" data-f="days" min="1" max="7" value="${e.days}"></td>
-    <td>${esc(eventLabel(e))}</td>
-    <td><select data-f="status">${['estimated', 'provisional', 'confirmed', 'cancelled'].map((s) => `<option ${s === e.status ? 'selected' : ''}>${s}</option>`).join('')}</select></td>
-    <td><input type="text" data-f="note" value="${esc(e.note || '')}" maxlength="300"></td>
-    <td><button data-act="del-event" data-id="${e.id}">Delete</button></td></tr>`).join('')}</table>`;
+  $('#races-help').textContent = me.isSystemAdmin
+    ? 'Club calendar dates are shared by every boat. Boat-only dates (e.g. a delivery trip) only show for this crew.'
+    : 'Club calendar dates are shared by every boat and managed by system admins. You can add boat-only dates such as deliveries or training.';
+  $('#ev-club-wrap').hidden = !me.isSystemAdmin;
+  $('#admin-events').innerHTML = `<table class="events"><tr><th>Date</th><th>Days</th><th>Event</th><th>Status</th><th>Note</th><th></th></tr>${events.map((e) => {
+    const ro = e.boat_id === null && !me.isSystemAdmin ? 'disabled' : '';
+    return `<tr data-id="${e.id}"><td><input type="date" data-f="date" value="${e.date}" ${ro}></td>
+    <td><input type="number" data-f="days" min="1" max="7" value="${e.days}" ${ro}></td>
+    <td>${esc(eventLabel(e))} ${e.boat_id === null ? '<span class="pill">club</span>' : '<span class="pill ok">boat</span>'}</td>
+    <td><select data-f="status" ${ro}>${['estimated', 'provisional', 'confirmed', 'cancelled'].map((st) => `<option ${st === e.status ? 'selected' : ''}>${st}</option>`).join('')}</select></td>
+    <td><input type="text" data-f="note" value="${esc(e.note || '')}" maxlength="300" ${ro}></td>
+    <td>${ro ? '' : `<button data-act="del-event" data-id="${e.id}">Delete</button>`}</td></tr>`;
+  }).join('')}</table>`;
+}
+
+async function loadAudit() {
+  try {
+    const { entries } = await bapi('/audit');
+    $('#admin-audit').innerHTML = entries.map(auditRow).join('') || '<p class="muted">Nothing yet.</p>';
+  } catch (e) { toast(e.message); }
+}
+
+async function loadSystem() {
+  try {
+    const d = await api('/system');
+    $('#sys-boats').innerHTML = `<table class="events"><tr><th>Boat</th><th>Crew</th><th>Waiting</th><th>Crew admins</th><th>Active</th></tr>${d.boats.map((b) => `
+      <tr><td><b>${esc(b.name)}</b> <small class="muted">/${esc(b.slug)}</small></td><td>${b.crew}</td><td>${b.pending || ''}</td><td>${esc(b.admins || '—')}</td>
+      <td><input type="checkbox" data-boat-active="${b.id}" ${b.active ? 'checked' : ''}></td></tr>`).join('')}</table>`;
+    $('#sys-admins').innerHTML = d.systemAdmins.map((u) => `<div class="row"><span><b>${esc(u.name)}</b> <small class="muted">${esc(u.email)}</small></span>
+      ${u.id === state.me.id ? '<span class="muted small">you</span>' : `<button data-act="del-sysadmin" data-id="${u.id}">Remove</button>`}</div>`).join('');
+    $('#sys-members').innerHTML = `<table class="events"><tr><th>Joined</th><th>Name</th><th>Boat</th><th>Status</th></tr>${d.members.map((m) => `
+      <tr class="${daysAgo(m.joined_at) <= 30 ? 'fresh' : ''}"><td>${esc(fmtDay(m.joined_at) || (m.requested_at ? `asked ${fmtDay(m.requested_at)}` : ''))}</td><td>${esc(m.name)} <small class="muted">${esc(m.email)}</small></td>
+      <td>${esc(m.boat)}</td><td>${m.status === 'pending' ? '<span class="pill warn">waiting</span>' : m.is_admin ? '<span class="pill ok">crew admin</span>' : 'crew'}</td></tr>`).join('')}</table>`;
+    $('#app-name').value = d.app.appName || '';
+    $('#app-club').value = d.app.club || '';
+    $('#app-club-url').value = d.app.clubUrl || '';
+    $('#sys-audit').innerHTML = d.audit.map(auditRow).join('');
+  } catch (e) { toast(e.message); }
 }
 
 async function adminDo(fn, msg) {
-  try { await fn(); if (msg) toast(msg); await load(); renderAdmin(); } catch (e) { toast(e.message); }
+  try {
+    await fn();
+    if (msg) toast(msg);
+    await load();
+    renderAdmin();
+    if (adminTab === 'system') loadSystem();
+  } catch (e) { toast(e.message); }
 }
 
 $('#dlg-admin').addEventListener('click', (ev) => {
@@ -374,40 +443,47 @@ $('#dlg-admin').addEventListener('click', (ev) => {
   if (!b) return;
   const id = Number(b.dataset.id);
   const act = b.dataset.act;
-  if (act === 'approve') adminDo(() => api(`/crew/${id}`, { method: 'PATCH', body: { status: 'active' } }), 'Approved');
+  if (act === 'approve') adminDo(() => bapi(`/crew/${id}`, { method: 'PATCH', body: { status: 'active' } }), 'Approved. They can sign in now.');
   if (act === 'reject' || act === 'remove') {
-    if (!confirm(act === 'remove' ? 'Remove this person from the crew?' : 'Reject this request?')) return;
-    adminDo(() => api(`/crew/${id}`, { method: 'PATCH', body: { status: 'removed' } }), 'Done');
+    if (!confirm(act === 'remove' ? 'Remove this person from the crew? They lose access straight away.' : 'Reject this request?')) return;
+    adminDo(() => bapi(`/crew/${id}`, { method: 'PATCH', body: { status: 'removed' } }), 'Done');
   }
   if (act === 'del-event') {
-    if (!confirm('Delete this race day and everyone\'s availability for it?')) return;
-    adminDo(() => api(`/events/${id}`, { method: 'DELETE' }), 'Race day deleted');
+    if (!confirm("Delete this race day and everyone's availability for it?")) return;
+    adminDo(() => bapi(`/events/${id}`, { method: 'DELETE' }), 'Race day deleted');
+  }
+  if (act === 'del-sysadmin') {
+    if (!confirm('Remove this system admin?')) return;
+    adminDo(() => api(`/system/admins/${id}`, { method: 'DELETE' }), 'System admin removed');
   }
 });
 
 $('#dlg-admin').addEventListener('change', (ev) => {
-  const row = ev.target.closest('.crew-row');
+  const t = ev.target;
+  if (t.dataset.boatActive) {
+    return adminDo(() => api(`/system/boats/${t.dataset.boatActive}`, { method: 'PATCH', body: { active: t.checked } }), 'Saved');
+  }
+  const row = t.closest('.crew-row');
   if (row) {
     const id = Number(row.dataset.id);
-    if (ev.target.dataset.tag !== undefined) {
+    if (t.dataset.tag !== undefined) {
       const tags = [...row.querySelectorAll('input[data-tag]:checked')].map((i) => i.dataset.tag);
-      return adminDo(() => api(`/crew/${id}`, { method: 'PATCH', body: { tags } }), 'Tags saved');
+      return adminDo(() => bapi(`/crew/${id}`, { method: 'PATCH', body: { tags } }), 'Tags saved');
     }
-    if (ev.target.hasAttribute('data-admin')) {
-      return adminDo(() => api(`/crew/${id}`, { method: 'PATCH', body: { isAdmin: ev.target.checked } }), 'Saved');
+    if (t.hasAttribute('data-admin')) {
+      return adminDo(() => bapi(`/crew/${id}`, { method: 'PATCH', body: { isAdmin: t.checked } }), 'Saved. System admins have been emailed.');
     }
   }
-  const er = ev.target.closest('table.events tr[data-id]');
-  if (er && ev.target.dataset.f) {
-    const f = ev.target.dataset.f;
-    const key = { date: 'date', days: 'days', status: 'status', note: 'note' }[f];
-    adminDo(() => api(`/events/${er.dataset.id}`, { method: 'PATCH', body: { [key]: f === 'days' ? Number(ev.target.value) : ev.target.value } }), 'Race day saved');
+  const er = t.closest('table.events tr[data-id]');
+  if (er && t.dataset.f) {
+    const f = t.dataset.f;
+    adminDo(() => bapi(`/events/${er.dataset.id}`, { method: 'PATCH', body: { [f]: f === 'days' ? Number(t.value) : t.value } }), 'Race day saved');
   }
 });
 
 $('#form-add-crew').onsubmit = (ev) => {
   ev.preventDefault();
-  adminDo(() => api('/crew', { method: 'POST', body: { name: $('#add-name').value, email: $('#add-email').value } }), 'Crew added').then(() => ev.target.reset());
+  adminDo(() => bapi('/crew', { method: 'POST', body: { name: $('#add-name').value, email: $('#add-email').value } }), 'Crew added. They can sign in now.').then(() => ev.target.reset());
 };
 $('#hero-file').onchange = async (ev) => {
   const file = ev.target.files[0];
@@ -417,26 +493,44 @@ $('#hero-file').onchange = async (ev) => {
   toast('Uploading photo…');
   adminDo(async () => {
     const blob = await resizeToJpeg(file);
-    const res = await fetch('/api/hero', { method: 'PUT', headers: { 'content-type': 'image/jpeg' }, body: blob });
+    const res = await fetch(`/api/boats/${boatSlug}/hero`, { method: 'PUT', headers: { 'content-type': 'image/jpeg' }, body: blob });
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Upload failed');
   }, 'Header photo updated');
 };
 $('#hero-remove').onclick = () => {
   if (!confirm('Remove the photo and go back to the illustration?')) return;
-  adminDo(() => api('/hero', { method: 'DELETE' }), 'Photo removed');
+  adminDo(() => bapi('/hero', { method: 'DELETE' }), 'Photo removed');
 };
-
 $('#form-settings').onsubmit = (ev) => {
   ev.preventDefault();
   const tags = $('#set-tags').value.split(',').map((t) => t.trim()).filter(Boolean);
   const requiredTags = [...$('#set-required').querySelectorAll('input:checked')].map((i) => i.value);
-  adminDo(() => api('/settings', { method: 'PUT', body: { minCrew: Number($('#set-min').value), tags, requiredTags } }), 'Settings saved');
+  adminDo(() => bapi('/settings', { method: 'PUT', body: { name: $('#set-name').value, minCrew: Number($('#set-min').value), tags, requiredTags } }), 'Settings saved');
 };
 $('#form-add-event').onsubmit = (ev) => {
   ev.preventDefault();
-  adminDo(() => api('/events', { method: 'POST', body: {
-    date: $('#ev-date').value, series: $('#ev-series').value, race: $('#ev-race').value || null, days: Number($('#ev-days').value) || 1, status: 'confirmed',
+  adminDo(() => bapi('/events', { method: 'POST', body: {
+    date: $('#ev-date').value, series: $('#ev-series').value, race: $('#ev-race').value || null,
+    days: Number($('#ev-days').value) || 1, status: 'confirmed', clubWide: $('#ev-club').checked,
   } }), 'Race day added').then(() => ev.target.reset());
+};
+$('#form-add-boat').onsubmit = (ev) => {
+  ev.preventDefault();
+  adminDo(async () => {
+    await api('/system/boats', { method: 'POST', body: { name: $('#boat-name').value, adminName: $('#boat-admin-name').value, adminEmail: $('#boat-admin-email').value } });
+    ctx = await api('/me');
+  }, 'Boat added').then(() => ev.target.reset());
+};
+$('#form-add-sysadmin').onsubmit = (ev) => {
+  ev.preventDefault();
+  adminDo(() => api('/system/admins', { method: 'POST', body: { name: $('#sys-name').value, email: $('#sys-email').value } }), 'System admin added').then(() => ev.target.reset());
+};
+$('#form-app').onsubmit = (ev) => {
+  ev.preventDefault();
+  adminDo(async () => {
+    await api('/system/settings', { method: 'PUT', body: { appName: $('#app-name').value, club: $('#app-club').value, clubUrl: $('#app-club-url').value } });
+    ctx = await api('/me');
+  }, 'Branding saved');
 };
 
 boot();

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ask to join a crew</title>
+  <link rel="icon" href="/favicon.svg">
+  <meta name="theme-color" content="#0c2a4d">
+  <!-- This page is public (Access bypass), so it's self-contained: no app CSS or JS. -->
+  <style>
+    :root { --navy:#0c2a4d; --accent:#1565c0; --fg:#13233a; --muted:#5f6f83; --line:#dbe3ec; --card:#fff; --bg:#eef3f8;
+      font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    @media (prefers-color-scheme: dark) { :root { --fg:#e7edf4; --muted:#93a2b4; --line:#223246; --card:#132132; --bg:#0b1420; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; color: var(--fg); background: var(--bg);
+      display: grid; place-items: center; padding: 1rem;
+      background-image: linear-gradient(180deg, #0c2a4d 0%, #2f5d8a 35%, #e59a6b 60%, var(--bg) 60.1%); }
+    .card { width: 100%; max-width: 26rem; background: var(--card); border-radius: 22px; padding: 1.6rem;
+      box-shadow: 0 24px 60px rgb(0 0 0 / .25); }
+    h1 { margin: 0 0 .3rem; font-size: 1.6rem; }
+    p { color: var(--muted); margin: 0 0 1rem; }
+    label { display: block; margin: .8rem 0; font-weight: 600; font-size: .9rem; }
+    input, select, textarea { display: block; width: 100%; margin-top: .3rem; font: inherit; padding: .6rem .75rem;
+      border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--fg); }
+    textarea { min-height: 4.5rem; resize: vertical; }
+    button { width: 100%; margin-top: 1rem; font: inherit; font-weight: 700; padding: .75rem; border: 0; border-radius: 999px;
+      background: var(--accent); color: #fff; cursor: pointer; }
+    button:disabled { opacity: .6; }
+    .err { color: #b3261e; font-weight: 600; min-height: 1.2em; margin-top: .6rem; }
+    .done { text-align: center; }
+    .done .big { font-size: 3rem; }
+    .cf-turnstile { margin-top: 1rem; }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <main class="card" id="card">
+    <h1>Ask to join a crew</h1>
+    <p>Send a request to the boat's crew admins. Once they approve it, you can sign in with a code emailed to you.</p>
+    <form id="f">
+      <label>Boat <select id="boat" required></select></label>
+      <label>Your name <input id="name" required maxlength="60" autocomplete="name"></label>
+      <label>Your email <input id="email" type="email" required maxlength="120" autocomplete="email"></label>
+      <label>Message (optional) <textarea id="note" maxlength="300" placeholder="e.g. I sailed with you in the Frostbite"></textarea></label>
+      <div id="ts"></div>
+      <button id="go">Send request</button>
+      <div class="err" id="err"></div>
+    </form>
+    <p style="margin-top:1rem;font-size:.85rem">Already on a crew? <a href="/">Sign in</a></p>
+  </main>
+  <script>
+    const $ = (s) => document.querySelector(s);
+    let tsToken = null;
+    fetch('/ext/config').then((r) => r.json()).then((cfg) => {
+      if (cfg.appName) document.title = `Join a crew · ${cfg.appName}`;
+      const want = new URLSearchParams(location.search).get('boat');
+      $('#boat').innerHTML = cfg.boats.map((b) => `<option value="${b.slug}">${b.name.replace(/[<>&"]/g, '')}</option>`).join('');
+      if (want) $('#boat').value = want;
+      if (cfg.turnstileSiteKey) {
+        window.onTs = () => turnstile.render('#ts', { sitekey: cfg.turnstileSiteKey, callback: (t) => (tsToken = t), 'expired-callback': () => (tsToken = null) });
+        const s = document.createElement('script');
+        s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTs&render=explicit';
+        s.async = true;
+        document.head.appendChild(s);
+      }
+    });
+    $('#f').onsubmit = async (ev) => {
+      ev.preventDefault();
+      $('#err').textContent = '';
+      $('#go').disabled = true;
+      try {
+        const res = await fetch('/ext/join', { method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ boat: $('#boat').value, name: $('#name').value, email: $('#email').value, note: $('#note').value, turnstile: tsToken }) });
+        const out = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(out.error || 'Something went wrong');
+        $('#card').innerHTML = '<div class="done"><div class="big">⛵</div><h1>Request sent</h1><p>The crew admins have been told. You\'ll be able to sign in once they approve you.</p></div>';
+      } catch (e) {
+        $('#err').textContent = e.message;
+        $('#go').disabled = false;
+        if (window.turnstile) { turnstile.reset(); tsToken = null; }
+      }
+    };
+  </script>
+</body>
+</html>

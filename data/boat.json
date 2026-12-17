@@ -1,8 +1,21 @@
 {
+  "slug": "silverback",
   "boat": "Silverback",
-  "club": "CBYC",
   "minCrew": 6,
-  "tags": ["Skipper", "Helm", "Foredeck", "Mast", "Pit", "Trim", "Main", "Nav", "First aid"],
-  "requiredTags": ["Skipper", "Foredeck"],
-  "_notes": "minCrew is a placeholder; admins change it and the tag list in the app's settings. A crew member can carry several tags. A race day is flagged short if crew marked 'in' < minCrew, or no one marked 'in' carries a required tag."
+  "tags": [
+    "Skipper",
+    "Helm",
+    "Foredeck",
+    "Mast",
+    "Pit",
+    "Trim",
+    "Main",
+    "Nav",
+    "First aid"
+  ],
+  "requiredTags": [
+    "Skipper",
+    "Foredeck"
+  ],
+  "_notes": "First boat created by the seed. More boats are added in the app by a system admin."
 }
