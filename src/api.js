@@ -26,6 +26,8 @@ async function appSettings(db) {
 }
 const parseBoat = (b) => b && { ...b, settings: { ...DEFAULT_BOAT_SETTINGS, ...JSON.parse(b.settings || '{}') } };
 
+const cleanNickname = (v) => String(v ?? '').trim().slice(0, 30) || null;
+
 async function upsertUser(db, email, name) {
   await db.prepare('INSERT INTO users (email, name) VALUES (?, ?) ON CONFLICT(email) DO NOTHING').bind(email, name || email.split('@')[0]).run();
   return db.prepare('SELECT * FROM users WHERE email = ?').bind(email).first();
@@ -73,16 +75,18 @@ export async function handleApi(request, env, path) {
       const mine = new Map(boats.map((b) => [b.slug, b]));
       boats = results.map((b) => mine.get(b.slug) || { ...b, isAdmin: true, notCrew: true });
     }
-    return json({ email, user: user && { id: user.id, name: user.name, isSystemAdmin: sys }, boats, pending: memberships.filter((m) => m.status === 'pending').map((m) => m.name), app: await appSettings(db) });
+    return json({ email, user: user && { id: user.id, name: user.name, nickname: user.nickname || null, isSystemAdmin: sys }, boats, pending: memberships.filter((m) => m.status === 'pending').map((m) => m.name), app: await appSettings(db) });
   }
 
   if (!user || (!sys && !activeBoats.length)) return fail(403, 'Not on any crew list');
   const actor = user.email;
 
   if (path === '/me/name' && method === 'PUT') {
-    const name = String((await body(request)).name || '').trim().slice(0, 60);
+    const b = await body(request);
+    const name = String(b.name || '').trim().slice(0, 60);
     if (!name) return fail(400, 'Name is required');
-    await db.prepare('UPDATE users SET name = ? WHERE id = ?').bind(name, user.id).run();
+    const nickname = cleanNickname(b.nickname);
+    await db.prepare('UPDATE users SET name = ?, nickname = ? WHERE id = ?').bind(name, nickname, user.id).run();
     return json({ ok: true });
   }
 
@@ -108,7 +112,7 @@ export async function handleApi(request, env, path) {
     const [events, crew, avail] = await Promise.all([
       db.prepare('SELECT * FROM events WHERE boat_id IS NULL OR boat_id = ? ORDER BY date').bind(boat.id).all(),
       db.prepare(
-        `SELECT u.id, u.name, u.email, m.tags, m.is_admin, m.status, m.apply_note, m.requested_at, m.joined_at
+        `SELECT u.id, u.name, u.nickname, u.email, m.tags, m.is_admin, m.status, m.apply_note, m.requested_at, m.joined_at
          FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.boat_id = ? AND m.status != 'removed' ORDER BY u.name COLLATE NOCASE`
       ).bind(boat.id).all(),
       db.prepare('SELECT user_id, event_id, status, note FROM availability WHERE boat_id = ?').bind(boat.id).all(),
@@ -116,7 +120,7 @@ export async function handleApi(request, env, path) {
     let people = crew.results.map((c) => ({ ...c, tags: JSON.parse(c.tags || '[]'), is_admin: !!c.is_admin }));
     if (!canAdmin) people = people.filter((p) => p.status === 'active').map(({ email: _e, apply_note: _n, requested_at: _r, ...p }) => p);
     return json({
-      me: { id: user.id, name: user.name, canAdmin, isSystemAdmin: sys, onCrew: !!membership },
+      me: { id: user.id, name: user.name, nickname: user.nickname || null, canAdmin, isSystemAdmin: sys, onCrew: !!membership },
       boat: { id: boat.id, slug: boat.slug, name: boat.name }, settings: S,
       events: events.results, crew: people, availability: avail.results,
     });
@@ -166,6 +170,8 @@ export async function handleApi(request, env, path) {
     const name = String(b.name || '').trim().slice(0, 60);
     if (!EMAIL_RE.test(em) || !name) return fail(400, 'Name and a valid email are required');
     const u = await upsertUser(db, em, name);
+    const nickname = cleanNickname(b.nickname);
+    if (nickname) await db.prepare('UPDATE users SET nickname = ? WHERE id = ?').bind(nickname, u.id).run();
     const isAdmin = b.isAdmin ? 1 : 0;
     await db.batch([
       db.prepare(
@@ -187,6 +193,15 @@ export async function handleApi(request, env, path) {
     ).bind(id, boat.id).first();
     if (!before) return fail(404, 'No such person on this crew');
     const sets = [], vals = [];
+    if (b.nickname !== undefined) {
+      const nickname = cleanNickname(b.nickname);
+      const stmts = [db.prepare('UPDATE users SET nickname = ? WHERE id = ?').bind(nickname, id)];
+      if (Object.keys(b).length === 1) {
+        await db.batch([...stmts, audit(db, { boat: boat.id, actor, action: 'nickname_changed', target: before.email, detail: { nickname } })]);
+        return json({ ok: true });
+      }
+      await db.batch(stmts);
+    }
     if (b.tags !== undefined) { sets.push('tags = ?'); vals.push(JSON.stringify(cleanTags(b.tags, S.tags))); }
     if (b.isAdmin !== undefined) {
       if (id === user.id && !b.isAdmin && !sys) return fail(400, "You can't remove your own admin rights");

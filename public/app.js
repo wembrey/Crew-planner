@@ -95,7 +95,10 @@ async function resizeToJpeg(file, maxW = 2000) {
 let view = new URLSearchParams(location.search).get('view') || localStorage.getItem('view') || 'tiles';
 const initials = (n) => n.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 const hue = (id) => (id * 67) % 360;
-const avatar = (c, cls = '') => `<span class="av ${cls}" style="--h:${hue(c.id)}" title="${esc(c.name)}">${esc(initials(c.name))}</span>`;
+// Crew see each other by nickname when one is set; admins also see the full name.
+const dn = (c) => c.nickname || c.name;
+const fullLabel = (c) => (c.nickname && c.nickname !== c.name ? `${c.nickname} (${c.name})` : c.name);
+const avatar = (c, cls = '') => `<span class="av ${cls}" style="--h:${hue(c.id)}" title="${esc(fullLabel(c))}">${esc(initials(dn(c)))}</span>`;
 
 function render() {
   const { me, settings, events, crew } = state;
@@ -123,7 +126,7 @@ function render() {
 
   const notCrew = !me.onCrew ? `<p class="notice">You're viewing ${esc(state.boat.name)} as a system admin, not as crew.</p>` : '';
   const intro = notCrew + `<div class="hello">
-      <h2>Hi ${esc(me.name)}</h2>
+      <h2>Hi ${esc(dn(me))}</h2>
       <p>${mineBlank ? `You haven't answered ${mineBlank} upcoming race day${mineBlank > 1 ? 's' : ''} yet.` : "You've answered every upcoming race day. Thanks!"}
       We need ${settings.minCrew} crew${settings.requiredTags?.length ? `, including ${esc(settings.requiredTags.join(' and '))}` : ''}.</p>
     </div>`;
@@ -165,7 +168,7 @@ function renderTiles(visible, amap) {
       <p class="state">${esc(statusLine(e, by, missing, level))}</p>
       ${e.note ? `<p class="note">${esc(e.note)}</p>` : ''}
       <div class="who">${by.in.map((c) => avatar(c, 'in')).join('')}${by.maybe.map((c) => avatar(c, 'maybe')).join('')}${by.out.map((c) => avatar(c, 'out')).join('')}</div>
-      ${by.none.length ? `<p class="waiting">Not replied: ${esc(by.none.map((c) => c.name).join(', '))}</p>` : ''}
+      ${by.none.length ? `<p class="waiting">Not replied: ${esc(by.none.map(dn).join(', '))}</p>` : ''}
       <div class="choose" data-event="${e.id}" ${me.onCrew ? '' : 'hidden'}>
         ${['in', 'maybe', 'out'].map((st) => `<button data-set="${st}" class="${st}${mine === st ? ' on' : ''}">${{ in: "I'm in", maybe: 'Maybe', out: "Can't" }[st]}</button>`).join('')}
       </div>
@@ -179,7 +182,7 @@ function renderGrid(visible, amap) {
   const { me, settings, crew } = state;
   const people = crew.filter((c) => c.status === 'active').sort((a, b) => (a.id === me.id ? -1 : b.id === me.id ? 1 : 0));
   const head = `<tr><th class="sticky">Race day</th><th>Crew</th>${people
-    .map((p) => `<th class="person${p.id === me.id ? ' mine' : ''}" title="${p.id === me.id ? 'Tap to change your name' : esc(p.tags.join(', '))}">${avatar(p)}<span>${esc(p.name)}</span>${p.tags.length ? `<small>${esc(p.tags.join(', '))}</small>` : ''}</th>`)
+    .map((p) => `<th class="person${p.id === me.id ? ' mine' : ''}" title="${p.id === me.id ? 'Tap to change your name or nickname' : esc(p.tags.join(', '))}">${avatar(p)}<span>${esc(dn(p))}</span>${p.tags.length ? `<small>${esc(p.tags.join(', '))}</small>` : ''}</th>`)
     .join('')}</tr>`;
   const rows = visible.map((e) => {
     const { by, missing, level } = assess(e, amap);
@@ -267,9 +270,15 @@ $('#show-past').onchange = () => state && render();
 app.addEventListener('click', async (ev) => {
   const th = ev.target.closest('th.person.mine');
   if (!th) return;
-  const name = prompt('Your name as the crew will see it:', state.me.name);
+  const name = prompt('Your full name:', state.me.name);
   if (!name || !name.trim()) return;
-  try { await api('/me/name', { method: 'PUT', body: { name } }); ctx.user.name = name; await load(); } catch (e) { toast(e.message); }
+  const nickname = prompt('Nickname the crew will see (leave blank for none):', state.me.nickname || '');
+  if (nickname === null) return;
+  try {
+    await api('/me/name', { method: 'PUT', body: { name, nickname } });
+    ctx.user.name = name; ctx.user.nickname = nickname.trim() || null;
+    await load();
+  } catch (e) { toast(e.message); }
 });
 
 // Range dialog
@@ -291,7 +300,7 @@ $('#btn-range').onclick = () => {
   const who = $('#range-who');
   $('#range-who-wrap').hidden = !state.me.canAdmin;
   who.innerHTML = state.crew.filter((c) => c.status === 'active')
-    .map((c) => `<option value="${c.id}" ${c.id === state.me.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
+    .map((c) => `<option value="${c.id}" ${c.id === state.me.id ? 'selected' : ''}>${esc(dn(c))}</option>`).join('');
   $('#range-from').value = $('#range-to').value = '';
   $('#range-count').textContent = '';
   $('#dlg-range').showModal();
@@ -319,7 +328,7 @@ $('#btn-summary').onclick = async () => {
     const { by, missing, level } = assess(e, amap);
     const icon = level === 'ok' ? '✅' : level === 'warn' ? '🟠' : '🔴';
     lines.push(`${icon} ${fmtDate(e.date, e.days)} · ${eventLabel(e)}: ${by.in.length} in${by.maybe.length ? `, ${by.maybe.length} maybe` : ''}${missing.length ? ` · no ${missing.join('/')}` : ''}`);
-    if (by.none.length) lines.push(`    Not replied: ${by.none.map((c) => c.name).join(', ')}`);
+    if (by.none.length) lines.push(`    Not replied: ${by.none.map(dn).join(', ')}`);
   }
   lines.push('', `Update yours: ${location.origin}`);
   const text = lines.join('\n');
@@ -364,7 +373,7 @@ function renderAdmin() {
   // New members banner
   const fresh = crew.filter((c) => c.status === 'active' && daysAgo(c.joined_at) <= 30);
   $('#new-banner').innerHTML = fresh.length
-    ? `<div class="banner">🎉 <b>New crew in the last 30 days:</b> ${fresh.map((c) => `${esc(c.name)} <span class="muted">(${esc(fmtDay(c.joined_at))})</span>`).join(', ')}</div>` : '';
+    ? `<div class="banner">🎉 <b>New crew in the last 30 days:</b> ${fresh.map((c) => `${esc(fullLabel(c))} <span class="muted">(${esc(fmtDay(c.joined_at))})</span>`).join(', ')}</div>` : '';
 
   const pending = crew.filter((c) => c.status === 'pending');
   $('#admin-pending').innerHTML = pending.length
@@ -375,7 +384,8 @@ function renderAdmin() {
   const members = crew.filter((c) => c.status === 'active').sort((a, b) => (b.joined_at || '').localeCompare(a.joined_at || ''));
   $('#admin-crew').innerHTML = members.map((c) => `
     <div class="row crew-row" data-id="${c.id}">
-      <span class="who-cell">${avatar(c)}<span><b>${esc(c.name)}</b> <small class="muted">${esc(c.email)}</small><br><small class="muted">Joined ${esc(fmtDay(c.joined_at) || 'before records began')}</small></span></span>
+      <span class="who-cell">${avatar(c)}<span><b>${esc(c.name)}</b> <small class="muted">${esc(c.email)}</small><br>
+        <label class="small">Nickname <input type="text" data-nick maxlength="30" size="10" value="${esc(c.nickname || '')}" placeholder="none"></label><br><small class="muted">Joined ${esc(fmtDay(c.joined_at) || 'before records began')}</small></span></span>
       <span class="tags">${settings.tags.map((t) => `<label><input type="checkbox" data-tag="${esc(t)}" ${c.tags.includes(t) ? 'checked' : ''}> ${esc(t)}</label>`).join('')}</span>
       <span><label><input type="checkbox" data-admin ${c.is_admin ? 'checked' : ''} ${c.id === me.id && !me.isSystemAdmin ? 'disabled' : ''}> Crew admin</label>
       ${c.id === me.id ? '' : `<button data-act="remove" data-id="${c.id}">Remove</button>`}</span>
@@ -470,6 +480,9 @@ $('#dlg-admin').addEventListener('change', (ev) => {
       const tags = [...row.querySelectorAll('input[data-tag]:checked')].map((i) => i.dataset.tag);
       return adminDo(() => bapi(`/crew/${id}`, { method: 'PATCH', body: { tags } }), 'Tags saved');
     }
+    if (t.hasAttribute('data-nick')) {
+      return adminDo(() => bapi(`/crew/${id}`, { method: 'PATCH', body: { nickname: t.value } }), 'Nickname saved');
+    }
     if (t.hasAttribute('data-admin')) {
       return adminDo(() => bapi(`/crew/${id}`, { method: 'PATCH', body: { isAdmin: t.checked } }), 'Saved. System admins have been emailed.');
     }
@@ -483,7 +496,7 @@ $('#dlg-admin').addEventListener('change', (ev) => {
 
 $('#form-add-crew').onsubmit = (ev) => {
   ev.preventDefault();
-  adminDo(() => bapi('/crew', { method: 'POST', body: { name: $('#add-name').value, email: $('#add-email').value } }), 'Crew added. They can sign in now.').then(() => ev.target.reset());
+  adminDo(() => bapi('/crew', { method: 'POST', body: { name: $('#add-name').value, nickname: $('#add-nick').value, email: $('#add-email').value } }), 'Crew added. They can sign in now.').then(() => ev.target.reset());
 };
 $('#hero-file').onchange = async (ev) => {
   const file = ev.target.files[0];
