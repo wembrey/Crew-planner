@@ -1,0 +1,13 @@
+{
+  "name": "crew-planner",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "seed:sql": "node scripts/seed.mjs > seed.sql",
+    "db:local": "wrangler d1 migrations apply crew-planner --local && npm run seed:sql && wrangler d1 execute crew-planner --local --file seed.sql",
+    "dev": "wrangler pages dev",
+    "db:remote": "wrangler d1 migrations apply crew-planner --remote && npm run seed:sql && wrangler d1 execute crew-planner --remote --file seed.sql",
+    "deploy": "wrangler pages deploy"
+  },
+  "devDependencies": { "wrangler": "^4.175.0" }
+}

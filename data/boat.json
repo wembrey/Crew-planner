@@ -2,7 +2,7 @@
   "boat": "Silverback",
   "club": "CBYC",
   "minCrew": 6,
-  "requiredRoles": ["skipper", "foredeck"],
-  "roles": ["skipper", "helm", "foredeck", "mast", "pit", "trim", "main", "navigator", "crew"],
-  "_notes": "minCrew is a placeholder to be confirmed by the skipper and is editable by admins in the app. A crew member can hold more than one role. A race day is flagged short if available crew < minCrew, or if no available crew member holds a required role."
+  "tags": ["Skipper", "Helm", "Foredeck", "Mast", "Pit", "Trim", "Main", "Nav", "First aid"],
+  "requiredTags": ["Skipper", "Foredeck"],
+  "_notes": "minCrew is a placeholder; admins change it and the tag list in the app's settings. A crew member can carry several tags. A race day is flagged short if crew marked 'in' < minCrew, or no one marked 'in' carries a required tag."
 }

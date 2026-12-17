@@ -10,6 +10,32 @@ First boat: Silverback (CBYC). Built to be reusable for other crews later.
 - Each race day shows a crew count and is flagged when below the minimum crew or missing a required role (skipper, foredeck).
 - A "copy summary" button produces a WhatsApp-ready message for the crew group.
 
+## Run locally
+```
+npm install
+cp .dev.vars.example .dev.vars   # signs you in as a fake local user
+npm run db:local
+npm run dev                      # http://localhost:8788
+```
+Locally, send an `X-Dev-User: someone@example.com` header to act as another person.
+
+## Deploy (one-off setup, Cloudflare free plan)
+1. `npx wrangler login`
+2. `npx wrangler d1 create crew-planner` and paste the `database_id` into `wrangler.toml`.
+3. `npm run db:remote` to create the tables and load the season.
+4. `npx wrangler pages project create crew-planner`, then `npm run deploy`.
+5. In the Pages project, add the custom domain `crew.willembrey.co.uk`.
+6. Zero Trust > Access > Applications > Add self-hosted app:
+   - Domains: `crew.willembrey.co.uk` **and** `crew-planner.pages.dev` (so the pages.dev URL can't bypass login).
+   - Login method: One-time PIN (email).
+   - Policy: Allow, Include "Everyone". Access proves the person owns the email; the app decides who's on the crew. Anyone not on the list can only send a join request.
+   - Copy the Application Audience (AUD) tag.
+7. In `wrangler.toml` set `ACCESS_TEAM_DOMAIN` (e.g. `https://yourteam.cloudflareaccess.com`) and `ACCESS_AUD`, then
+   `npx wrangler pages secret put BOOTSTRAP_ADMINS` with your email, and `npm run deploy` again.
+8. Sign in, then add crew by email (or approve their requests) under **Admin**.
+
+The API verifies the Access JWT signature, audience and issuer on every request, and fails closed if Access isn't configured. Never set `DEV_USER_EMAIL` in production.
+
 ## Stack
 Cloudflare free plan: Pages (site), Pages Functions (API), D1 (database), Cloudflare Access with email one-time PIN (login). Hosted at crew.willembrey.co.uk.
 

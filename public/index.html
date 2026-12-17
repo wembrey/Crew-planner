@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Crew planner</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1 id="title">Crew planner</h1>
+    <nav id="nav" hidden>
+      <button id="btn-summary" class="primary">Copy WhatsApp summary</button>
+      <button id="btn-range">Mark a date range</button>
+      <button id="btn-admin" hidden>Admin</button>
+      <label class="toggle"><input type="checkbox" id="show-past"> Show past</label>
+    </nav>
+  </header>
+
+  <main id="app"><p class="muted">Loading…</p></main>
+
+  <dialog id="dlg-range">
+    <form method="dialog" id="form-range">
+      <h2>Mark a date range</h2>
+      <label id="range-who-wrap" hidden>Who <select id="range-who"></select></label>
+      <label>From <input type="date" id="range-from" required></label>
+      <label>To <input type="date" id="range-to" required></label>
+      <label>Status
+        <select id="range-status">
+          <option value="out">Out (can't make it)</option>
+          <option value="in">In</option>
+          <option value="maybe">Maybe</option>
+          <option value="">Clear</option>
+        </select>
+      </label>
+      <label>Note (optional) <input type="text" id="range-note" maxlength="200" placeholder="e.g. Family holiday"></label>
+      <p class="muted" id="range-count"></p>
+      <menu><button value="cancel" formnovalidate>Cancel</button><button value="ok" class="primary">Save</button></menu>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-admin" class="wide">
+    <div class="dlg-head"><h2>Admin</h2><button id="admin-close">Close</button></div>
+    <section id="admin-pending"></section>
+    <section>
+      <h3>Crew</h3>
+      <div id="admin-crew"></div>
+      <form id="form-add-crew" class="inline">
+        <input type="text" id="add-name" placeholder="Name" required maxlength="60">
+        <input type="email" id="add-email" placeholder="Email" required>
+        <button class="primary">Add crew</button>
+      </form>
+    </section>
+    <section>
+      <h3>Settings</h3>
+      <form id="form-settings">
+        <label>Minimum crew <input type="number" id="set-min" min="1" max="30" required></label>
+        <label>Tags (comma separated) <input type="text" id="set-tags"></label>
+        <fieldset><legend>Tags that must be present on a race day</legend><div id="set-required"></div></fieldset>
+        <button class="primary">Save settings</button>
+      </form>
+    </section>
+    <section>
+      <h3>Race days</h3>
+      <div id="admin-events"></div>
+      <form id="form-add-event" class="inline">
+        <input type="date" id="ev-date" required>
+        <input type="text" id="ev-series" placeholder="Series / event" required maxlength="60">
+        <input type="number" id="ev-race" placeholder="Race #" min="1" max="99">
+        <input type="number" id="ev-days" placeholder="Days" min="1" max="7" value="1">
+        <button class="primary">Add race day</button>
+      </form>
+    </section>
+  </dialog>
+
+  <div id="toast" role="status" hidden></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

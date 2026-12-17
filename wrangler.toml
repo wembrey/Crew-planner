@@ -1,0 +1,16 @@
+name = "crew-planner"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "public"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "crew-planner"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+[vars]
+# Set these after creating the Cloudflare Access application (see README).
+ACCESS_TEAM_DOMAIN = ""
+ACCESS_AUD = ""
+# Comma-separated emails that become admins on first sign-in. Set as a secret, not here:
+#   npx wrangler pages secret put BOOTSTRAP_ADMINS
