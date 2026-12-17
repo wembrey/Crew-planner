@@ -49,7 +49,9 @@ async function evaluate(request, env) {
            SELECT 1 FROM memberships m JOIN boats b ON b.id = m.boat_id
            WHERE m.user_id = u.id AND m.status = 'active' AND b.active = 1))`
       ).bind(email).first();
-      result.success = !!row;
+      // BOOTSTRAP_ADMINS may sign in before they have a users row (it's created on first API call).
+      const bootstrap = (env.BOOTSTRAP_ADMINS || '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean);
+      result.success = !!row || bootstrap.includes(email);
     }
   } catch (e) {
     console.log('evaluate rejected', e.message);
