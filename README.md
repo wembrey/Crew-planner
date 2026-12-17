@@ -58,6 +58,8 @@ npm run dev                     # http://localhost:8788
 Locally you're signed in as `DEV_USER_EMAIL`; send an `X-Dev-User: someone@example.com` header to act as someone else. Emails are written to `.wrangler/tmp/email/` instead of being sent.
 
 ## Go live (Cloudflare free plan)
+Status: **live since 17 Dec 2026** (Access, Turnstile and admin email all tested end to end).
+
 This is how the live site was set up. `workers.dev` is switched off (`workers_dev = false`) and everything runs on the custom domain, because some work networks block `*.workers.dev`.
 
 1. `npx wrangler login`
@@ -69,7 +71,7 @@ This is how the live site was set up. `workers.dev` is switched off (`workers_de
    npx wrangler secret put RATE_SALT          # any random string
    ```
 4. **Turnstile:** Dashboard > Turnstile > Add widget for `crew.willembrey.co.uk`. Put the site key in `TURNSTILE_SITE_KEY` (wrangler.toml) and `npx wrangler secret put TURNSTILE_SECRET`.
-5. **Email:** Dashboard > Email > Email Service: onboard `willembrey.co.uk` as a sending domain (adds DNS records under a `cf-bounce` subdomain; it doesn't touch your existing MX). Set `MAIL_FROM` (e.g. `crew@willembrey.co.uk`). On the free plan, each admin's address must be added and verified as a destination address before they get emails.
+5. **Email:** Dashboard > Email > Email Service > Sending: onboard `willembrey.co.uk` as a sending domain. It adds MX/SPF/DMARC records only under `cf-bounce.willembrey.co.uk`; the root domain's mail is untouched. Don't enable Email *Routing* on a domain that already has mail (it replaces its MX records). `MAIL_FROM` is `crew@willembrey.co.uk`. On the free plan, each admin's address must be added and verified under Email Routing > **Destination addresses** before they get emails (done for crew@willembrey.com; add each new admin as you appoint them).
 6. **Deploy:** `npm run deploy`. This also attaches the custom domain `crew.willembrey.co.uk`.
 7. **Access:** Zero Trust > Access controls > Applications > Add an application > Self-hosted. (In the current dashboard, login methods are under the app's **Authentication** box: choose One-time PIN, adding it under Zero Trust > Integrations > Identity providers first if it isn't listed.)
    - **App 1, "Crew planner public"** (self-hosted): `crew.willembrey.co.uk/join`, `crew.willembrey.co.uk/ext/*`, plus `/favicon.svg`. Policy: **Bypass**, Include Everyone.
