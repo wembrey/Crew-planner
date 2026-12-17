@@ -33,7 +33,7 @@ name = "EMAIL"
 ACCESS_TEAM_DOMAIN = "https://willembrey.cloudflareaccess.com"        # e.g. https://yourteam.cloudflareaccess.com
 ACCESS_AUD = "0535d70f96b2fe62db1bd97bcbf075aa7f753fa2f43cdad35b6904a31be6c127"                # Application Audience tag of the Access app
 MAIL_FROM = ""                 # e.g. crew@willembrey.co.uk (on the onboarded sending domain)
-TURNSTILE_SITE_KEY = "0x4AAAAAAG0-jwMjuYph1xpa"
+TURNSTILE_SITE_KEY = "0x4AAAAAAG0_Qb7sFP-XPmzT"
 # Secrets (npx wrangler secret put NAME):
 #   BOOTSTRAP_ADMINS      your email, makes you admin on first sign-in
 #   EXT_EVAL_PRIVATE_JWK  output of: node scripts/gen-eval-key.mjs
