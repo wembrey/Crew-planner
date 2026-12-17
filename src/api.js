@@ -355,7 +355,7 @@ async function handleSystem(request, env, sub, { db, user, actor, origin }) {
       ).all(),
       db.prepare('SELECT id, name, email FROM users WHERE is_system_admin = 1 ORDER BY name').all(),
       db.prepare(
-        `SELECT u.id, u.name, u.email, b.name AS boat, m.status, m.is_admin, m.joined_at, m.requested_at
+        `SELECT u.id, u.name, u.email, b.name AS boat, b.slug AS boat_slug, m.apply_note, m.status, m.is_admin, m.joined_at, m.requested_at
          FROM memberships m JOIN users u ON u.id = m.user_id JOIN boats b ON b.id = m.boat_id
          WHERE m.status != 'removed' ORDER BY COALESCE(m.joined_at, m.requested_at) DESC`
       ).all(),

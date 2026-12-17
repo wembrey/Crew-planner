@@ -232,3 +232,4 @@ table.events input:disabled, table.events select:disabled { opacity: .6; }
 #btn-admin.attention { border-color: var(--accent-2); animation: attention 1.6s ease-in-out infinite; }
 @keyframes attention { 0%, 100% { box-shadow: 0 0 0 0 rgb(226 86 75 / .55); } 50% { box-shadow: 0 0 0 7px rgb(226 86 75 / 0); } }
 @media (prefers-reduced-motion: reduce) { #btn-admin.attention { animation: none; box-shadow: 0 0 0 3px rgb(226 86 75 / .45); } }
+.small-btn { padding: .15rem .6rem; font-size: .8rem; margin-left: .4rem; }

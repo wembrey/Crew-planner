@@ -371,7 +371,8 @@ const ACTIONS = {
   settings_changed: 'changed crew settings', photo_uploaded: 'uploaded a header photo', boat_created: 'created boat',
   boat_updated: 'updated boat', app_settings_changed: 'changed branding',
 };
-const auditRow = (a) => `<div class="log"><time>${esc(fmtDay(a.at))}</time> <b>${esc(a.actor_email)}</b> ${esc(ACTIONS[a.action] || a.action)} ${a.target_email && a.target_email !== a.actor_email ? `<b>${esc(a.target_email)}</b>` : ''}${a.boat ? ` <span class="muted">· ${esc(a.boat)}</span>` : ''}</div>`;
+const stillPending = (email) => state?.crew?.some((c) => c.status === 'pending' && c.email === email);
+const auditRow = (a) => `<div class="log"><time>${esc(fmtDay(a.at))}</time> <b>${esc(a.actor_email)}</b> ${esc(ACTIONS[a.action] || a.action)} ${a.target_email && a.target_email !== a.actor_email ? `<b>${esc(a.target_email)}</b>` : ''}${a.boat ? ` <span class="muted">· ${esc(a.boat)}</span>` : ''}${a.action === 'join_requested' && stillPending(a.target_email) ? ' <button class="primary small-btn" data-goto-crew>Review</button>' : ''}</div>`;
 
 let adminTab = 'crew';
 function showTab(t) {
@@ -381,9 +382,20 @@ function showTab(t) {
   if (t === 'activity') loadAudit();
   if (t === 'system') loadSystem();
 }
+$('#dlg-admin').addEventListener('click', (ev) => { if (ev.target.closest('[data-goto-crew]')) showTab('crew'); });
 $('#admin-tabs').onclick = (ev) => { const b = ev.target.closest('button[data-tab]'); if (b) showTab(b.dataset.tab); };
 app.addEventListener('click', (ev) => { if (ev.target.closest('[data-review-joins]')) { adminTab = 'crew'; $('#btn-admin').click(); } });
-$('#btn-admin').onclick = () => { renderAdmin(); showTab(adminTab); $('#dlg-admin').showModal(); };
+// Always fetch fresh data when Admin opens, so new join requests show up without a page reload.
+$('#btn-admin').onclick = async () => {
+  try { await load(); } catch (e) { toast(e.message); }
+  renderAdmin();
+  showTab(state?.crew?.some((c) => c.status === 'pending') ? 'crew' : adminTab);
+  $('#dlg-admin').showModal();
+};
+// Refresh when the tab comes back into view (e.g. after switching apps), unless an edit is open.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && state && !document.querySelector('dialog[open]')) load().catch(() => {});
+});
 function closeAdmin() {
   if (!confirmDiscard()) return;
   if (dirty.size) discardEdits();
@@ -396,6 +408,8 @@ $('#dlg-admin').addEventListener('cancel', (ev) => { ev.preventDefault(); closeA
 function renderAdmin() {
   const { crew, settings, events, me, boat } = state;
   $('#admin-title').textContent = `${boat.name} admin`;
+  const waitingN = crew.filter((c) => c.status === 'pending').length;
+  $('#admin-tabs [data-tab="crew"]').innerHTML = waitingN ? `Crew <span class="badge">${waitingN}</span>` : 'Crew';
   const invite = `${location.origin}/join?boat=${encodeURIComponent(boat.slug)}`;
   $('#invite-link').href = invite;
   $('#invite-link').textContent = invite.replace(/^https?:\/\//, '');
@@ -469,7 +483,11 @@ async function loadSystem() {
       ${u.id === state.me.id ? '<span class="muted small">you</span>' : `<button data-act="del-sysadmin" data-id="${u.id}">Remove</button>`}</div>`).join('');
     $('#sys-members').innerHTML = `<table class="events"><tr><th>Joined</th><th>Name</th><th>Boat</th><th>Status</th></tr>${d.members.map((m) => `
       <tr class="${daysAgo(m.joined_at) <= 30 ? 'fresh' : ''}"><td>${esc(fmtDay(m.joined_at) || (m.requested_at ? `asked ${fmtDay(m.requested_at)}` : ''))}</td><td>${esc(m.name)} <small class="muted">${esc(m.email)}</small></td>
-      <td>${esc(m.boat)}</td><td>${m.status === 'pending' ? '<span class="pill warn">waiting</span>' : m.is_admin ? '<span class="pill ok">crew admin</span>' : 'crew'}</td></tr>`).join('')}</table>`;
+      <td>${esc(m.boat)}</td><td>${m.status === 'pending'
+        ? `<span class="pill warn">waiting</span>${m.apply_note ? ` <em class="small">“${esc(m.apply_note)}”</em>` : ''}
+           <button class="primary" data-act="sys-approve" data-id="${m.id}" data-boat="${esc(m.boat_slug)}">Approve</button>
+           <button data-act="sys-reject" data-id="${m.id}" data-boat="${esc(m.boat_slug)}">Reject</button>`
+        : m.is_admin ? '<span class="pill ok">crew admin</span>' : 'crew'}</td></tr>`).join('')}</table>`;
     $('#app-name').value = d.app.appName || '';
     $('#app-club').value = d.app.club || '';
     $('#app-club-url').value = d.app.clubUrl || '';
@@ -498,6 +516,11 @@ $('#dlg-admin').addEventListener('click', (ev) => {
   if (act === 'reject' || act === 'remove') {
     if (!confirm(act === 'remove' ? 'Remove this person from the crew? They lose access straight away.' : 'Reject this request?')) return;
     adminDo(() => bapi(`/crew/${id}`, { method: 'PATCH', body: { status: 'removed' } }), 'Done');
+  }
+  if (act === 'sys-approve' || act === 'sys-reject') {
+    if (act === 'sys-reject' && !confirm('Reject this request?')) return;
+    const status = act === 'sys-approve' ? 'active' : 'removed';
+    adminDo(() => api(`/boats/${encodeURIComponent(b.dataset.boat)}/crew/${id}`, { method: 'PATCH', body: { status } }), act === 'sys-approve' ? 'Approved. They can sign in now.' : 'Request rejected');
   }
   if (act === 'del-event') {
     if (!confirm("Delete this race day and everyone's availability for it?")) return;
