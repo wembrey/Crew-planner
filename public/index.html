@@ -100,7 +100,6 @@
           <label>Minimum crew <input type="number" id="set-min" min="1" max="30" required></label>
           <label>Tags (comma separated) <input type="text" id="set-tags"></label>
           <fieldset><legend>Tags that must be present on a race day</legend><div id="set-required"></div></fieldset>
-          <button class="primary">Save settings</button>
         </form>
       </section>
     </div>
@@ -155,10 +154,14 @@
           <input type="text" id="app-name" placeholder="App name" maxlength="120">
           <input type="text" id="app-club" placeholder="Club" maxlength="120">
           <input type="url" id="app-club-url" placeholder="Club race page URL" maxlength="120">
-          <button class="primary">Save</button>
         </form>
       </section>
       <section><h3>All activity</h3><div id="sys-audit"></div></section>
+    </div>
+
+    <div id="admin-savebar" class="savebar" hidden>
+      <span id="admin-savebar-count"></span>
+      <span><button id="admin-cancel" type="button">Cancel</button> <button id="admin-save" type="button" class="primary">Save</button></span>
     </div>
   </dialog>
 

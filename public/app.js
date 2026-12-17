@@ -147,20 +147,37 @@ function statusLine(e, by, missing, level) {
 function renderTiles(visible, amap) {
   const { me, settings } = state;
   if (!visible.length) return '<p class="empty">No race days to show.</p>';
-  let month = '';
-  const out = [];
+  // One block per series (Earlybird, Spring...), blocks in order of their first date, races in date order.
+  const groups = new Map();
   for (const e of visible) {
+    if (!groups.has(e.series)) groups.set(e.series, []);
+    groups.get(e.series).push(e);
+  }
+  const short = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  const out = [];
+  for (const [series, evs] of groups) {
+    const first = evs[0].date, last = evs[evs.length - 1].date;
+    const racing = evs.filter((e) => e.race).length;
+    out.push(`<section class="series"><header class="series-head"><h3>${esc(series)}</h3>
+      <span>${first === last ? short(first) : `${short(first)} – ${short(last)}`}${racing > 1 ? ` · ${racing} races` : ''}</span></header><div class="tiles">`);
+    for (const e of evs) out.push(tile(e, amap));
+    out.push('</div></section>');
+  }
+  return out.join('');
+}
+
+function tile(e, amap) {
+  const { me, settings } = state;
+  {
     const d = new Date(e.date + 'T12:00:00');
-    const m = d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
-    if (m !== month) { if (month) out.push('</div>'); out.push(`<h3 class="month">${m}</h3><div class="tiles">`); month = m; }
     const { by, missing, level } = assess(e, amap);
     const mine = amap.get(`${me.id}:${e.id}`)?.status || '';
     const total = Math.max(settings.minCrew, by.in.length + by.maybe.length);
     const pct = (n) => `${(100 * n) / total}%`;
-    out.push(`<article class="tile ${level}${e.date < today() ? ' past' : ''}">
+    return `<article class="tile ${level}${e.date < today() ? ' past' : ''}">
       <div class="tile-top">
         <div class="date"><span>${d.toLocaleDateString('en-GB', { weekday: 'short' })}</span><b>${d.getDate()}</b><span>${d.toLocaleDateString('en-GB', { month: 'short' })}</span></div>
-        <div class="what"><b>${esc(eventLabel(e))}</b>
+        <div class="what"><b>${esc(e.race ? `Race ${e.race}` : e.series)}</b>
           <span>${e.days > 1 ? `${e.days} days · ` : ''}${e.start_time ? `First gun ${esc(e.start_time)} · ` : ''}${e.status === 'confirmed' ? 'Confirmed' : esc(e.status[0].toUpperCase() + e.status.slice(1)) + ' date'}</span></div>
         <div class="num"><b>${by.in.length}</b><span>/${settings.minCrew}</span></div>
       </div>
@@ -168,14 +185,11 @@ function renderTiles(visible, amap) {
       <p class="state">${esc(statusLine(e, by, missing, level))}</p>
       ${e.note ? `<p class="note">${esc(e.note)}</p>` : ''}
       <div class="who">${by.in.map((c) => avatar(c, 'in')).join('')}${by.maybe.map((c) => avatar(c, 'maybe')).join('')}${by.out.map((c) => avatar(c, 'out')).join('')}</div>
-      ${by.none.length ? `<p class="waiting">Not replied: ${esc(by.none.map(dn).join(', '))}</p>` : ''}
       <div class="choose" data-event="${e.id}" ${me.onCrew ? '' : 'hidden'}>
         ${['in', 'maybe', 'out'].map((st) => `<button data-set="${st}" class="${st}${mine === st ? ' on' : ''}">${{ in: "I'm in", maybe: 'Maybe', out: "Can't" }[st]}</button>`).join('')}
       </div>
-    </article>`);
+    </article>`;
   }
-  out.push('</div>');
-  return out.join('');
 }
 
 function renderGrid(visible, amap) {
@@ -363,7 +377,14 @@ function showTab(t) {
 }
 $('#admin-tabs').onclick = (ev) => { const b = ev.target.closest('button[data-tab]'); if (b) showTab(b.dataset.tab); };
 $('#btn-admin').onclick = () => { renderAdmin(); showTab(adminTab); $('#dlg-admin').showModal(); };
-$('#admin-close').onclick = () => { $('#dlg-admin').close(); if (location.hash === '#admin') history.replaceState(null, '', location.pathname + location.search); };
+function closeAdmin() {
+  if (!confirmDiscard()) return;
+  if (dirty.size) discardEdits();
+  $('#dlg-admin').close();
+  if (location.hash === '#admin') history.replaceState(null, '', location.pathname + location.search);
+}
+$('#admin-close').onclick = closeAdmin;
+$('#dlg-admin').addEventListener('cancel', (ev) => { ev.preventDefault(); closeAdmin(); }); // Escape key
 
 function renderAdmin() {
   const { crew, settings, events, me, boat } = state;
@@ -439,6 +460,8 @@ async function loadSystem() {
 }
 
 async function adminDo(fn, msg) {
+  if (dirty.size && !confirm('This will discard your unsaved changes. Carry on?')) return;
+  dirty.clear(); updateSaveBar();
   try {
     await fn();
     if (msg) toast(msg);
@@ -468,31 +491,104 @@ $('#dlg-admin').addEventListener('click', (ev) => {
   }
 });
 
-$('#dlg-admin').addEventListener('change', (ev) => {
-  const t = ev.target;
-  if (t.dataset.boatActive) {
-    return adminDo(() => api(`/system/boats/${t.dataset.boatActive}`, { method: 'PATCH', body: { active: t.checked } }), 'Saved');
-  }
+// ---------- admin edits: nothing is saved until Save; Cancel/Close discard ----------
+// Edits to crew rows, race days, boat settings, active boats and branding are collected
+// here and sent together. One-off actions (add crew, approve, remove, delete, photo) still act straight away.
+const dirty = new Set();
+function dirtyKey(t) {
+  if (t.closest('form[id^="form-add"]') || t.id === 'hero-file') return null;
   const row = t.closest('.crew-row');
-  if (row) {
-    const id = Number(row.dataset.id);
-    if (t.dataset.tag !== undefined) {
-      const tags = [...row.querySelectorAll('input[data-tag]:checked')].map((i) => i.dataset.tag);
-      return adminDo(() => bapi(`/crew/${id}`, { method: 'PATCH', body: { tags } }), 'Tags saved');
-    }
-    if (t.hasAttribute('data-nick')) {
-      return adminDo(() => bapi(`/crew/${id}`, { method: 'PATCH', body: { nickname: t.value } }), 'Nickname saved');
-    }
-    if (t.hasAttribute('data-admin')) {
-      return adminDo(() => bapi(`/crew/${id}`, { method: 'PATCH', body: { isAdmin: t.checked } }), 'Saved. System admins have been emailed.');
-    }
-  }
+  if (row) return `crew:${row.dataset.id}`;
   const er = t.closest('table.events tr[data-id]');
-  if (er && t.dataset.f) {
-    const f = t.dataset.f;
-    adminDo(() => bapi(`/events/${er.dataset.id}`, { method: 'PATCH', body: { [f]: f === 'days' ? Number(t.value) : t.value } }), 'Race day saved');
+  if (er && t.dataset.f) return `event:${er.dataset.id}`;
+  if (t.dataset.boatActive) return `boat:${t.dataset.boatActive}`;
+  if (t.closest('#form-settings')) return 'settings';
+  if (t.closest('#form-app')) return 'branding';
+  return null;
+}
+function updateSaveBar() {
+  $('#admin-savebar').hidden = !dirty.size;
+  $('#admin-savebar-count').textContent = `${dirty.size} unsaved change${dirty.size === 1 ? '' : 's'}`;
+}
+const markDirty = (ev) => {
+  const k = dirtyKey(ev.target);
+  if (!k) return;
+  dirty.add(k);
+  (ev.target.closest('.crew-row, tr[data-id], tr') || ev.target.closest('form'))?.classList.add('dirty');
+  updateSaveBar();
+};
+$('#dlg-admin').addEventListener('input', markDirty);
+$('#dlg-admin').addEventListener('change', markDirty);
+
+function discardEdits() {
+  dirty.clear();
+  updateSaveBar();
+  renderAdmin();
+  if (adminTab === 'system') loadSystem();
+}
+const confirmDiscard = () => !dirty.size || confirm('You have unsaved changes. Discard them?');
+
+async function saveEdits() {
+  if (!dirty.size) return;
+  const jobs = [];
+  let adminChanged = false;
+  for (const k of dirty) {
+    const [kind, id] = k.split(':');
+    if (kind === 'crew') {
+      const row = $(`#admin-crew .crew-row[data-id="${id}"]`);
+      const before = state.crew.find((c) => String(c.id) === id);
+      if (!row || !before) continue;
+      const body = {};
+      const nickname = row.querySelector('input[data-nick]').value.trim();
+      if (nickname !== (before.nickname || '')) body.nickname = nickname;
+      const tags = [...row.querySelectorAll('input[data-tag]:checked')].map((i) => i.dataset.tag);
+      if (tags.join('|') !== before.tags.join('|')) body.tags = tags;
+      const isAdmin = row.querySelector('input[data-admin]').checked;
+      if (isAdmin !== before.is_admin) { body.isAdmin = isAdmin; adminChanged = true; }
+      if (Object.keys(body).length) jobs.push(() => bapi(`/crew/${id}`, { method: 'PATCH', body }));
+    }
+    if (kind === 'event') {
+      const tr = $(`table.events tr[data-id="${id}"]`);
+      const before = state.events.find((e) => String(e.id) === id);
+      if (!tr || !before) continue;
+      for (const inp of tr.querySelectorAll('[data-f]')) {
+        const f = inp.dataset.f;
+        const v = f === 'days' ? Number(inp.value) : inp.value;
+        if (v !== (before[f] ?? (f === 'note' ? '' : before[f]))) jobs.push(() => bapi(`/events/${id}`, { method: 'PATCH', body: { [f]: v } }));
+      }
+    }
+    if (kind === 'boat') {
+      const cb = $(`input[data-boat-active="${id}"]`);
+      if (cb) jobs.push(() => api(`/system/boats/${id}`, { method: 'PATCH', body: { active: cb.checked } }));
+    }
+    if (kind === 'settings') {
+      const tags = $('#set-tags').value.split(',').map((t) => t.trim()).filter(Boolean);
+      const requiredTags = [...$('#set-required').querySelectorAll('input:checked')].map((i) => i.value);
+      jobs.push(() => bapi('/settings', { method: 'PUT', body: { name: $('#set-name').value, minCrew: Number($('#set-min').value), tags, requiredTags } }));
+    }
+    if (kind === 'branding') {
+      jobs.push(async () => {
+        await api('/system/settings', { method: 'PUT', body: { appName: $('#app-name').value, club: $('#app-club').value, clubUrl: $('#app-club-url').value } });
+        ctx = await api('/me');
+      });
+    }
   }
-});
+  const btn = $('#admin-save');
+  btn.disabled = true;
+  try {
+    for (const job of jobs) await job();
+    dirty.clear();
+    updateSaveBar();
+    toast(adminChanged ? 'Saved. System admins have been emailed about the admin change.' : 'Saved');
+    await load();
+    renderAdmin();
+    if (adminTab === 'system') loadSystem();
+  } catch (e) {
+    toast(`Not everything saved: ${e.message}`);
+  } finally { btn.disabled = false; }
+}
+$('#admin-save').onclick = saveEdits;
+$('#admin-cancel').onclick = discardEdits;
 
 $('#form-add-crew').onsubmit = (ev) => {
   ev.preventDefault();
@@ -514,12 +610,7 @@ $('#hero-remove').onclick = () => {
   if (!confirm('Remove the photo and go back to the illustration?')) return;
   adminDo(() => bapi('/hero', { method: 'DELETE' }), 'Photo removed');
 };
-$('#form-settings').onsubmit = (ev) => {
-  ev.preventDefault();
-  const tags = $('#set-tags').value.split(',').map((t) => t.trim()).filter(Boolean);
-  const requiredTags = [...$('#set-required').querySelectorAll('input:checked')].map((i) => i.value);
-  adminDo(() => bapi('/settings', { method: 'PUT', body: { name: $('#set-name').value, minCrew: Number($('#set-min').value), tags, requiredTags } }), 'Settings saved');
-};
+$('#form-settings').onsubmit = (ev) => { ev.preventDefault(); saveEdits(); };
 $('#form-add-event').onsubmit = (ev) => {
   ev.preventDefault();
   adminDo(() => bapi('/events', { method: 'POST', body: {
@@ -538,12 +629,6 @@ $('#form-add-sysadmin').onsubmit = (ev) => {
   ev.preventDefault();
   adminDo(() => api('/system/admins', { method: 'POST', body: { name: $('#sys-name').value, email: $('#sys-email').value } }), 'System admin added').then(() => ev.target.reset());
 };
-$('#form-app').onsubmit = (ev) => {
-  ev.preventDefault();
-  adminDo(async () => {
-    await api('/system/settings', { method: 'PUT', body: { appName: $('#app-name').value, club: $('#app-club').value, clubUrl: $('#app-club-url').value } });
-    ctx = await api('/me');
-  }, 'Branding saved');
-};
+$('#form-app').onsubmit = (ev) => { ev.preventDefault(); saveEdits(); };
 
 boot();

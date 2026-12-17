@@ -198,3 +198,14 @@ table.events input[type=number] { width: 3.5rem; }
 table.events tr.fresh td { background: var(--ok); }
 table.events input:disabled, table.events select:disabled { opacity: .6; }
 .card a { color: var(--accent); font-weight: 600; }
+
+/* unsaved admin edits */
+.savebar { position: sticky; bottom: -1.4rem; margin: 1rem -1.5rem -1.4rem; padding: .8rem 1.5rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+  background: var(--card); border-top: 1px solid rgb(128 128 128 / .3); box-shadow: 0 -8px 20px rgb(0 0 0 / .08); font-weight: 600; }
+.dirty { background: rgb(255 196 0 / .12); }
+
+/* race series blocks */
+.series { margin: 1.6rem 0 0; padding: 1rem; border-radius: 22px; background: rgb(128 128 128 / .07); }
+.series-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin: 0 .3rem .9rem; flex-wrap: wrap; }
+.series-head h3 { margin: 0; font-size: 1.15rem; }
+.series-head span { color: var(--muted); font-size: .85rem; }
